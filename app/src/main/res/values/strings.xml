@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">Wakeup Assistant</string>
+    <string name="app_picker">App picker</string>
+    <string name="search_apps">Search apps by name</string>
+    <string name="loading_apps">Loading apps…</string>
+    <string name="no_apps">No apps found</string>
+    <string name="wake_now">Wake now</string>
+    <string name="wake_app">Wake %1$s now</string>
+    <string name="wake_failed">Could not open %1$s</string>
+</resources>
