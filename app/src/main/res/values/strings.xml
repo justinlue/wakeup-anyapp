@@ -25,4 +25,17 @@
     <string name="need_overlay">Allow Wakeup Assistant to display over other apps, then tap Start countdown again.</string>
     <string name="need_alarms">Allow alarms and reminders for Wakeup Assistant, then tap Start countdown again.</string>
     <string name="open_settings">Open Settings manually. %1$s</string>
+    <string name="setup_log">Setup and log</string>
+    <string name="copy_log">Copy event log</string>
+    <string name="log_copied">Event log copied</string>
+    <string name="log_empty">No events yet</string>
+    <string name="log_header">%1$s · %2$s · Android %3$s</string>
+    <string name="log_entry">%1$s · %2$s\n%3$s</string>
+    <string name="log_set">Timer set</string>
+    <string name="log_deleted">Timer deleted</string>
+    <string name="log_fired">Timer fired · Alarm delivered %1$d ms late</string>
+    <string name="log_requested">Timer wake · Asked Android to open the app</string>
+    <string name="log_failed">Timer wake · Could not request that Android open the app</string>
+    <string name="log_manual_requested">Manual wake · Asked Android to open the app</string>
+    <string name="log_manual_failed">Manual wake · Could not request that Android open the app</string>
 </resources>

@@ -19,6 +19,14 @@
         android:layout_marginRight="16dp"
         android:text="@string/choose_app" />
 
+    <Button
+        android:id="@+id/setup"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginLeft="16dp"
+        android:layout_marginRight="16dp"
+        android:text="@string/setup_log" />
+
     <TextView
         android:id="@+id/empty"
         android:layout_width="match_parent"

@@ -31,6 +31,8 @@ public final class TimersActivity extends AppCompatActivity {
         setContentView(binding.getRoot());
         binding.pick.setOnClickListener(v ->
                 startActivity(new Intent(this, AppPickerActivity.class)));
+        binding.setup.setOnClickListener(v ->
+                startActivity(new Intent(this, SetupActivity.class)));
         binding.timers.setEmptyView(binding.empty);
         binding.timers.setAdapter(adapter);
     }

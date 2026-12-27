@@ -4,6 +4,8 @@ import java.util.List;
 import java.util.UUID;
 
 public final class TimerEngine {
+    private static final int EVENT_LIMIT = 200;
+
     public interface Clock { Time now(); }
 
     public static final class Time {
@@ -30,12 +32,20 @@ public final class TimerEngine {
 
     public interface Wake { boolean request(String packageName); }
 
+    public interface EventLog {
+        List<Event> load();
+        void save(List<Event> events);
+    }
+
+    private final EventLog log;
+
     private final Wake wake;
     private final Clock clock;
     private final Storage storage;
     private final Alarms alarms;
 
-    public TimerEngine(Clock clock, Storage storage, Alarms alarms, Wake wake) {
+    public TimerEngine(Clock clock, Storage storage, Alarms alarms, Wake wake, EventLog log) {
+        this.log = log;
         this.wake = wake;
         this.clock = clock;
         this.storage = storage;
@@ -46,7 +56,26 @@ public final class TimerEngine {
         return storage.load();
     }
 
+    public List<Event> events() {
+        return log.load();
+    }
+
+    private void record(Event event) {
+        List<Event> events = events();
+        events.add(0, event);
+        if (events.size() > EVENT_LIMIT) events.subList(EVENT_LIMIT, events.size()).clear();
+        log.save(events);
+    }
+
+    public boolean manualWake(String packageName) {
+        boolean requested = wake.request(packageName);
+        record(new Event(requested ? Event.Kind.MANUAL_REQUESTED : Event.Kind.MANUAL_FAILED,
+                packageName, clock.now().wallMillis));
+        return requested;
+    }
+
     public void fire(String id) {
+        Time now = clock.now();
         List<Countdown> timers = timers();
         for (int i = 0; i < timers.size(); i++) {
             Countdown timer = timers.get(i);
@@ -54,7 +83,14 @@ public final class TimerEngine {
                 timers.set(i, new Countdown(id, timer.packageName, timer.durationMillis,
                         timer.endMillis, timer.endElapsedMillis, timer.boot, false));
                 storage.save(timers);
-                wake.request(timer.packageName);
+                long late = now.boot >= 0 && now.boot == timer.boot
+                        ? now.elapsedMillis - timer.endElapsedMillis
+                        : now.wallMillis - timer.endMillis;
+                record(new Event(Event.Kind.FIRED, timer.packageName, now.wallMillis,
+                        Math.max(0, late)));
+                boolean requested = wake.request(timer.packageName);
+                record(new Event(requested ? Event.Kind.WAKE_REQUESTED : Event.Kind.WAKE_FAILED,
+                        timer.packageName, clock.now().wallMillis));
                 return;
             }
         }
@@ -64,9 +100,10 @@ public final class TimerEngine {
         List<Countdown> timers = timers();
         for (int i = 0; i < timers.size(); i++) {
             if (timers.get(i).id.equals(id)) {
-                timers.remove(i);
+                Countdown removed = timers.remove(i);
                 storage.save(timers);
                 alarms.cancel(id);
+                record(new Event(Event.Kind.DELETED, removed.packageName, clock.now().wallMillis));
                 return;
             }
         }
@@ -90,5 +127,6 @@ public final class TimerEngine {
         timers.add(timer);
         alarms.schedule(timer.id, timer.endMillis);
         storage.save(timers);
+        record(new Event(Event.Kind.SET, packageName, now.wallMillis));
     }
 }

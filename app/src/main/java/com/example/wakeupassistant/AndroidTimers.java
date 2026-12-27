@@ -21,7 +21,7 @@ final class AndroidTimers implements TimerEngine.Storage {
     AndroidTimers(Context context) {
         preferences = context.getSharedPreferences("timers", Context.MODE_PRIVATE);
         engine = new TimerEngine(() -> now(context), this, new AndroidAlarms(context),
-                packageName -> AndroidWake.request(context, packageName));
+                packageName -> AndroidWake.request(context, packageName), new AndroidEventLog(context));
     }
 
     private static TimerEngine.Time now(Context context) {

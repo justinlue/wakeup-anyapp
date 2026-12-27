@@ -96,7 +96,7 @@ public final class AppPickerActivity extends AppCompatActivity {
     }
 
     private void wake(TargetApp app) {
-        if (!AndroidWake.request(this, app.packageName)) {
+        if (!new AndroidTimers(this).engine.manualWake(app.packageName)) {
             Toast.makeText(this, getString(R.string.wake_failed, app.name), Toast.LENGTH_SHORT).show();
         }
     }

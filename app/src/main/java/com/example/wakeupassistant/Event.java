@@ -1,0 +1,23 @@
+package com.example.wakeupassistant;
+
+public final class Event {
+    public enum Kind {
+        SET, DELETED, FIRED, WAKE_REQUESTED, WAKE_FAILED, MANUAL_REQUESTED, MANUAL_FAILED
+    }
+
+    public final Kind kind;
+    public final String packageName;
+    public final long atMillis;
+    public final long lateMillis;
+
+    Event(Kind kind, String packageName, long atMillis) {
+        this(kind, packageName, atMillis, 0);
+    }
+
+    Event(Kind kind, String packageName, long atMillis, long lateMillis) {
+        this.kind = kind;
+        this.packageName = packageName;
+        this.atMillis = atMillis;
+        this.lateMillis = lateMillis;
+    }
+}
