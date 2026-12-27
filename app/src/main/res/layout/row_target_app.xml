@@ -18,9 +18,21 @@
         android:layout_weight="1"
         android:textAppearance="?attr/textAppearanceBody1" />
 
-    <Button
-        android:id="@+id/wake"
+    <LinearLayout
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="@string/wake_now" />
+        android:orientation="vertical">
+
+        <Button
+            android:id="@+id/countdown"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/countdown" />
+
+        <Button
+            android:id="@+id/wake"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/wake_now" />
+    </LinearLayout>
 </LinearLayout>

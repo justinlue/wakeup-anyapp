@@ -7,4 +7,22 @@
     <string name="wake_now">Wake now</string>
     <string name="wake_app">Wake %1$s now</string>
     <string name="wake_failed">Could not open %1$s</string>
+    <string name="timers">Timers</string>
+    <string name="choose_app">Choose app to wake</string>
+    <string name="no_timers">No timers yet. Choose an app to start a countdown or wake it now.</string>
+    <string name="countdown">Countdown</string>
+    <string name="countdown_for">Countdown for %1$s</string>
+    <string name="delete">Delete</string>
+    <string name="delete_countdown">Delete countdown for %1$s</string>
+    <string name="next_fire">Next wake · %1$s</string>
+    <string name="off">Off</string>
+    <string name="hours">Hours</string>
+    <string name="minutes">Minutes</string>
+    <string name="seconds">Seconds</string>
+    <string name="save">Start countdown</string>
+    <string name="duration_hint">Enter a duration from 5 seconds to 24 hours. Blank fields count as zero.</string>
+    <string name="duration_limits">Use 0–59 for minutes and seconds. Total duration must be between 5 seconds and 24 hours.</string>
+    <string name="need_overlay">Allow Wakeup Assistant to display over other apps, then tap Start countdown again.</string>
+    <string name="need_alarms">Allow alarms and reminders for Wakeup Assistant, then tap Start countdown again.</string>
+    <string name="open_settings">Open Settings manually. %1$s</string>
 </resources>
