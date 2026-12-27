@@ -68,9 +68,12 @@ public final class TimerEngine {
     }
 
     public boolean manualWake(String packageName) {
+        return requestAndRecord(packageName, Event.Kind.MANUAL_REQUESTED, Event.Kind.MANUAL_FAILED);
+    }
+
+    private boolean requestAndRecord(String packageName, Event.Kind success, Event.Kind failure) {
         boolean requested = wake.request(packageName);
-        record(new Event(requested ? Event.Kind.MANUAL_REQUESTED : Event.Kind.MANUAL_FAILED,
-                packageName, clock.now().wallMillis));
+        record(new Event(requested ? success : failure, packageName, clock.now().wallMillis));
         return requested;
     }
 
@@ -88,9 +91,7 @@ public final class TimerEngine {
                         : now.wallMillis - timer.endMillis;
                 record(new Event(Event.Kind.FIRED, timer.packageName, now.wallMillis,
                         Math.max(0, late)));
-                boolean requested = wake.request(timer.packageName);
-                record(new Event(requested ? Event.Kind.WAKE_REQUESTED : Event.Kind.WAKE_FAILED,
-                        timer.packageName, clock.now().wallMillis));
+                requestAndRecord(timer.packageName, Event.Kind.WAKE_REQUESTED, Event.Kind.WAKE_FAILED);
                 return;
             }
         }

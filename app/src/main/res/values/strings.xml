@@ -6,7 +6,7 @@
     <string name="no_apps">No apps found</string>
     <string name="wake_now">Wake now</string>
     <string name="wake_app">Wake %1$s now</string>
-    <string name="wake_failed">Could not open %1$s</string>
+    <string name="wake_failed">Could not wake %1$s</string>
     <string name="timers">Timers</string>
     <string name="choose_app">Choose app to wake</string>
     <string name="no_timers">No timers yet. Choose an app to start a countdown or wake it now.</string>
@@ -14,7 +14,7 @@
     <string name="countdown_for">Countdown for %1$s</string>
     <string name="delete">Delete</string>
     <string name="delete_countdown">Delete countdown for %1$s</string>
-    <string name="next_fire">Next wake · %1$s</string>
+    <string name="next_fire">Next fire · %1$s</string>
     <string name="off">Off</string>
     <string name="hours">Hours</string>
     <string name="minutes">Minutes</string>

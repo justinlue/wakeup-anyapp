@@ -9,6 +9,10 @@ run on a phone with Android 5.0 (API 21) or newer. For a debug APK, run
 `.\gradlew.bat :app:assembleDebug` from PowerShell in the project root.
 Find the APK under `app/build/outputs/apk/debug/`.
 
+Run the Timer engine JUnit tests from the same directory with
+`.\gradlew.bat :app:testDebugUnitTest`. The report is in
+`app/build/reports/tests/testDebugUnitTest/index.html`.
+
 ## Manual checks on the phone
 
 - Open the App picker and type while apps load. Check that launcher apps
@@ -19,5 +23,24 @@ Find the APK under `app/build/outputs/apk/debug/`.
 - Tap **Wake now** for a closed app. Navigate inside it, switch back to
   Wakeup Assistant and tap **Wake now** again. Check whether the app returns
   to the same screen and note any phone confirmation prompt.
+- For a Target App with separate launcher and app info screens, check that
+  **Wake now** goes to the same screen as tapping its launcher icon.
 - Repeat in light and dark mode. Check that the search field and buttons stay
   clear of the system bars and keyboard.
+
+### Countdowns and Event Log
+
+- From **Timers**, tap **Choose app to wake** and choose **Countdown**.
+  Check that 4 seconds and 24 hours plus 1 second show an error. Try 5 seconds
+  and 24 hours. Grant the requested permissions and retry **Start countdown**.
+- Set two Countdowns for different apps, first 1 minute 30 seconds and then
+  1 minute.
+  Close and reopen Wakeup Assistant. Check creation order and **Next fire**
+  times. Delete the 60-second Countdown and use another app with the phone
+  unlocked. Only the 90-second Countdown should Wake its Target App.
+  Check that it stays in **Timers** marked **Off**.
+- Try **Wake now**, then reopen **Setup and log**. Check for set, deleted,
+  fired and Wake request entries, newest first. Verify the Target App,
+  timestamps to the second and delivery lateness for each Fire. Tap
+  **Copy event log** and paste into a notes app. Check that the phone model,
+  Android version and entries match the device and log.
