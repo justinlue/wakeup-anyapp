@@ -38,7 +38,7 @@ public final class TimerEngine {
         void schedule(String id, long atMillis);
     }
 
-    public enum Result { REQUESTED, FAILED, BLOCKED, UNLOCK_TIMED_OUT, MISSED }
+    public enum Result { REQUESTED, FAILED, BLOCKED, UNLOCK_TIMED_OUT, MISSED, UNAVAILABLE }
     public interface Completion { void complete(Result result); }
     public interface Notifications {
         void show(String packageName, Result reason);
@@ -46,6 +46,7 @@ public final class TimerEngine {
     }
     public interface TestAlarm { void schedule(String packageName, long atMillis); }
     public interface Wake {
+        default boolean canLaunch(String packageName) { return true; }
         boolean request(String packageName);
         default void scheduled(String packageName, Completion completion) {
             completion.complete(request(packageName) ? Result.REQUESTED : Result.FAILED);
@@ -121,6 +122,11 @@ public final class TimerEngine {
     }
 
     private void scheduledWake(String packageName) {
+        if (!wake.canLaunch(packageName)) {
+            record(new Event(Event.Kind.WAKE_FAILED, packageName, clock.now().wallMillis));
+            notifications.show(packageName, Result.UNAVAILABLE);
+            return;
+        }
         wake.scheduled(packageName, result -> {
             Event.Kind kind;
             switch (result) {

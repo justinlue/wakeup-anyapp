@@ -9,15 +9,20 @@ public final class AndroidWake {
     private AndroidWake() {}
 
     static Intent launcher(Context context, String packageName) {
+        ResolveInfo info = resolve(context, packageName);
+        if (info == null) return null;
+        // Match a launcher tap, allowing Android to bring the existing task forward.
+        return new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                .setPackage(packageName).setClassName(packageName, info.activityInfo.name)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+    }
+
+    static ResolveInfo resolve(Context context, String packageName) {
         Intent intent = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
                 .setPackage(packageName);
         try {
             for (ResolveInfo info : context.getPackageManager().queryIntentActivities(intent, 0)) {
-                if (!info.activityInfo.exported) continue;
-                intent.setClassName(packageName, info.activityInfo.name);
-                // Match a launcher tap, allowing Android to bring the existing task forward.
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
-                return intent;
+                if (info.activityInfo.exported) return info;
             }
         } catch (SecurityException unavailable) {
             return null;

@@ -3,6 +3,7 @@ package com.example.wakeupassistant;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.text.format.DateFormat;
@@ -53,6 +54,10 @@ public final class TimersActivity extends AppCompatActivity {
         super.onStart();
         timers.engine.restore();
         timers.preferences.registerOnSharedPreferenceChangeListener(changes);
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
         refresh();
     }
 
@@ -70,16 +75,6 @@ public final class TimersActivity extends AppCompatActivity {
     private void refresh() {
         adapter.rows = timers.engine.timers();
         adapter.notifyDataSetChanged();
-    }
-
-    private String appName(String packageName) {
-        PackageManager manager = getPackageManager();
-        try {
-            return manager.getApplicationLabel(
-                    manager.getApplicationInfo(packageName, 0)).toString();
-        } catch (PackageManager.NameNotFoundException missing) {
-            return packageName;
-        }
     }
 
     private String summary(Timer timer) {
@@ -122,8 +117,13 @@ public final class TimersActivity extends AppCompatActivity {
                     ? RowTimerBinding.inflate(getLayoutInflater(), parent, false)
                     : RowTimerBinding.bind(recycled);
             Timer timer = getItem(position);
-            String name = appName(timer.packageName);
+            ResolveInfo launcher = AndroidWake.resolve(TimersActivity.this, timer.packageName);
+            String name = TargetNames.display(TimersActivity.this, timer.packageName, launcher);
             row.name.setText(name);
+            row.warning.setVisibility(launcher == null ? View.VISIBLE : View.GONE);
+            if (launcher == null) {
+                row.warning.setText(TargetNames.warning(TimersActivity.this, timer.packageName));
+            }
             row.label.setText(timer.label);
             row.label.setVisibility(timer.label.isEmpty() ? View.GONE : View.VISIBLE);
             row.toggle.setContentDescription(getString(R.string.toggle_timer, name));
