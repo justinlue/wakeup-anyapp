@@ -133,6 +133,7 @@ public final class EditTimerActivity extends AppCompatActivity {
                         .show();
                 return;
             }
+            TargetNames.remember(this, target, name);
             finish();
         } catch (IllegalArgumentException invalid) {
             binding.message.setText(R.string.duration_limits);

@@ -28,6 +28,10 @@ final class WakeQueue implements TimerEngine.Wake {
         this.context = context;
     }
 
+    @Override public boolean canLaunch(String packageName) {
+        return AndroidWake.resolve(context, packageName) != null;
+    }
+
     @Override public boolean request(String packageName) {
         return AndroidWake.request(context, packageName);
     }

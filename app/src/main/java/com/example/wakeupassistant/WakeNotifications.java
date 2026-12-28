@@ -60,7 +60,8 @@ final class WakeNotifications implements TimerEngine.Notifications {
         } else {
             builder = new Notification.Builder(context).setPriority(Notification.PRIORITY_LOW);
         }
-        Intent target = AndroidWake.launcher(context, packageName);
+        Intent target = reason == TimerEngine.Result.UNAVAILABLE
+                ? null : AndroidWake.launcher(context, packageName);
         int title = R.string.log_blocked;
         if (reason == TimerEngine.Result.MISSED) title = R.string.missed;
         if (reason == TimerEngine.Result.UNLOCK_TIMED_OUT) title = R.string.log_unlock_timeout;
@@ -70,8 +71,9 @@ final class WakeNotifications implements TimerEngine.Notifications {
             builder.setContentIntent(PendingIntent.getActivity(context, 0, target, flags))
                     .setContentText(context.getString(R.string.wake_retry, packageName));
         } else {
-            title = R.string.log_failed;
-            builder.setContentText(packageName);
+            title = TargetNames.warning(context, packageName);
+            builder.setContentText(context.getString(R.string.wake_failed,
+                    TargetNames.lastKnown(context, packageName)));
         }
         manager.notify(UUID.randomUUID().toString(), 1, builder
                 .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)

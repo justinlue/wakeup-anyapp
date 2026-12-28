@@ -34,6 +34,33 @@ public class TimerEngineTest {
     private final List<String> notices = new ArrayList<>();
     private TimerEngine.Completion pending;
 
+    @Test public void uninstalledTargetSkipsWakeAndRecoversAtNextRepeatAfterReinstall() {
+        List<String> installed = new ArrayList<>();
+        installed.add("maps");
+        TimerEngine timers = new TimerEngine(clock, storage, alarms, new TimerEngine.Wake() {
+            public boolean request(String target) { return wakes.add(target); }
+            @Override public boolean canLaunch(String target) { return installed.contains(target); }
+        }, log, (target, reason) -> notices.add(target + "/" + reason));
+        TimeZone utc = TimeZone.getTimeZone("UTC");
+        now = new TimerEngine.Time(0, 0, 1, utc);
+        timers.addRepeating("maps", 1, 0, 127);
+        String id = timers.timers().get(0).id;
+        installed.clear();
+        now = new TimerEngine.Time(3600000, 3600000, 1, utc);
+        timers.fire(id, 3600000);
+        assertTrue(wakes.isEmpty());
+        assertEquals(Event.Kind.WAKE_FAILED, timers.events().get(0).kind);
+        assertEquals(java.util.Collections.singletonList("maps/UNAVAILABLE"), notices);
+        assertTrue(timers.timers().get(0).on);
+        assertEquals(Long.valueOf(90000000), scheduled.get(id));
+
+        installed.add("maps");
+        now = new TimerEngine.Time(90000000, 90000000, 1, utc);
+        timers.fire(id, 90000000);
+        assertEquals(java.util.Collections.singletonList("maps"), wakes);
+        assertEquals(1, notices.size());
+    }
+
     @Test public void travellingIntoASpringGapCannotReplayTodaysRepeat() {
         TimerEngine midnight = at(1710028800000L, "UTC"); // 10 March 2024
         midnight.addRepeating("maps", 2, 30, 127);

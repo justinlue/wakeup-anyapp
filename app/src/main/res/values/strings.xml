@@ -14,6 +14,8 @@
     <string name="wake_retry">Tap to wake %1$s</string>
     <string name="wake_app">Wake %1$s now</string>
     <string name="wake_failed">Could not wake %1$s</string>
+    <string name="app_missing">App not installed</string>
+    <string name="app_unavailable">App disabled or unavailable</string>
     <string name="timers">Timers</string>
     <string name="choose_app">Choose app to wake</string>
     <string name="no_timers">No timers yet. Choose an app to set a timer or wake it now.</string>
