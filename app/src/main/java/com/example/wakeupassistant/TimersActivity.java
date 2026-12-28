@@ -59,10 +59,6 @@ public final class TimersActivity extends AppCompatActivity {
     @Override protected void onResume() {
         super.onResume();
         refresh();
-    }
-
-    @Override protected void onResume() {
-        super.onResume();
         binding.setup.setText(new SetupChecklist(this).complete()
                 ? R.string.setup_log : R.string.setup_incomplete);
     }
