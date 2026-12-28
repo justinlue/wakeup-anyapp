@@ -5,6 +5,13 @@
     <string name="loading_apps">Loading apps…</string>
     <string name="no_apps">No apps found</string>
     <string name="wake_now">Wake now</string>
+    <string name="test_wake">Test in 10s</string>
+    <string name="test_wake_app">Test waking %1$s in 10 seconds</string>
+    <string name="test_scheduled">Testing %1$s in 10 seconds. Lock your phone now.</string>
+    <string name="test_needs_alarms">Allow alarms and reminders for Wakeup Assistant in Settings, then retry the test.</string>
+    <string name="unlock_to_wake">Unlock your phone to finish the wake</string>
+    <string name="wake_channel">Wake reminders</string>
+    <string name="wake_retry">Tap to wake %1$s</string>
     <string name="wake_app">Wake %1$s now</string>
     <string name="wake_failed">Could not wake %1$s</string>
     <string name="timers">Timers</string>
@@ -42,8 +49,11 @@
     <string name="log_set">Timer set</string>
     <string name="log_deleted">Timer deleted</string>
     <string name="log_fired">Timer fired · Alarm delivered %1$d ms late</string>
-    <string name="log_requested">Timer wake · Asked Android to open the app</string>
-    <string name="log_failed">Timer wake · Could not request that Android open the app</string>
+    <string name="log_requested">Wake · Asked Android to open the app</string>
+    <string name="log_failed">Wake · Could not request that Android open the app</string>
+    <string name="log_test_fired">Test wake fired</string>
+    <string name="log_blocked">Wake blocked</string>
+    <string name="log_unlock_timeout">Wake · Unlock timed out</string>
     <string name="log_manual_requested">Manual wake · Asked Android to open the app</string>
     <string name="log_manual_failed">Manual wake · Could not request that Android open the app</string>
 </resources>

@@ -17,5 +17,6 @@ public final class CountdownReceiver extends BroadcastReceiver {
             // A Countdown scheduled before the upgrade only carried its id.
             engine.fireLegacyCountdown(id);
         }
+        if (WakeQueue.awaitingScreen()) WakeQueue.hold(goAsync());
     }
 }

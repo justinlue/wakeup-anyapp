@@ -14,7 +14,7 @@ final class AndroidTimers {
         preferences = context.getSharedPreferences("timers", Context.MODE_PRIVATE);
         engine = new TimerEngine(() -> now(context), new CountdownStorage(preferences),
                 new AndroidAlarms(context),
-                packageName -> AndroidWake.request(context, packageName), new AndroidEventLog(context));
+                new WakeQueue(context), new AndroidEventLog(context), new WakeNotifications(context));
     }
 
     private static TimerEngine.Time now(Context context) {

@@ -59,6 +59,9 @@ public final class SetupActivity extends AppCompatActivity {
             case FIRED: return getString(R.string.log_fired, event.lateMillis);
             case WAKE_REQUESTED: return getString(R.string.log_requested);
             case WAKE_FAILED: return getString(R.string.log_failed);
+            case TEST_FIRED: return getString(R.string.log_test_fired);
+            case BLOCKED: return getString(R.string.log_blocked);
+            case UNLOCK_TIMED_OUT: return getString(R.string.log_unlock_timeout);
             case MANUAL_REQUESTED: return getString(R.string.log_manual_requested);
             case MANUAL_FAILED: return getString(R.string.log_manual_failed);
             default: throw new AssertionError(event.kind);
