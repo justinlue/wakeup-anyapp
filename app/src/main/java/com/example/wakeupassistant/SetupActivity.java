@@ -27,6 +27,13 @@ public final class SetupActivity extends AppCompatActivity {
         binding = ActivitySetupBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
         binding.copy.setOnClickListener(v -> copyLog());
+        AndroidTimers timers = new AndroidTimers(this);
+        TimerStorage storage = new TimerStorage(timers.preferences);
+        binding.keepAlive.setChecked(storage.keepAliveEnabled());
+        binding.keepAlive.setOnCheckedChangeListener((button, enabled) -> {
+            storage.setKeepAliveEnabled(enabled);
+            timers.engine.refreshKeepAlive();
+        });
     }
 
     @Override protected void onStart() {
@@ -54,6 +61,7 @@ public final class SetupActivity extends AppCompatActivity {
 
     private String describe(Event event) {
         switch (event.kind) {
+            case KEEP_ALIVE_FAILED: return getString(R.string.log_keep_alive_failed);
             case ALARM_DENIED: return getString(R.string.log_alarm_denied);
             case MISSED: return getString(R.string.log_missed, event.lateMillis);
             case SET: return getString(R.string.log_set);

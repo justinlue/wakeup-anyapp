@@ -11,10 +11,19 @@ import java.util.List;
 
 final class TimerStorage implements TimerEngine.Storage {
     private static final String KEY = "countdowns";
+    private static final String KEEP_ALIVE = "keep_alive";
     private final SharedPreferences preferences;
 
     TimerStorage(SharedPreferences preferences) {
         this.preferences = preferences;
+    }
+
+    @Override public boolean keepAliveEnabled() {
+        return preferences.getBoolean(KEEP_ALIVE, true);
+    }
+
+    void setKeepAliveEnabled(boolean enabled) {
+        preferences.edit().putBoolean(KEEP_ALIVE, enabled).apply();
     }
 
     @Override public List<Timer> load() {

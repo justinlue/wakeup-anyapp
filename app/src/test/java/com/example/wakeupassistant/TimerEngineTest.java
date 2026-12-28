@@ -14,6 +14,7 @@ public class TimerEngineTest {
     private final Map<String, Long> scheduled = new HashMap<>();
     private List<Timer> saved = new ArrayList<>();
     private final TimerEngine.Storage storage = new TimerEngine.Storage() {
+        @Override public boolean keepAliveEnabled() { return enabled; }
         public List<Timer> load() { return new ArrayList<>(saved); }
         public void save(List<Timer> timers) { saved = new ArrayList<>(timers); }
     };
@@ -508,5 +509,55 @@ public class TimerEngineTest {
         assertEquals(1730611800000L, timer.endMillis); // 01:30 EDT
         at(timer.endMillis, zone).fire(timer.id, timer.endMillis);
         assertEquals(1730701800000L, midnight.timers().get(0).endMillis); // Monday 01:30 EST
+    }
+
+    private Timer ongoing;
+
+    @Test public void refusedKeepAliveIsLoggedWithoutCancellingTheTimer() {
+        TimerEngine refused = new TimerEngine(clock, storage, alarms, wakes::add, log,
+                new TimerEngine.Notifications() {
+                    public void show(String target, TimerEngine.Result reason) {}
+                    @Override public void keepAlive(Timer next) { throw new IllegalStateException(); }
+                });
+        refused.add("mail", 0, 0, 5);
+        assertEquals(Event.Kind.KEEP_ALIVE_FAILED, refused.events().get(0).kind);
+        assertEquals(Long.valueOf(105000), scheduled.get(refused.timers().get(0).id));
+    }
+
+    private boolean enabled = true;
+    private final TimerEngine withKeepAlive = new TimerEngine(clock, storage, alarms, wakes::add, log,
+            new TimerEngine.Notifications() {
+                public void show(String target, TimerEngine.Result reason) {}
+                @Override public void keepAlive(Timer next) { ongoing = next; }
+            });
+
+    @Test public void keepAliveTracksTheEarliestEnabledTimerUntilTheLastOneFires() {
+        withKeepAlive.add("mail", 0, 0, 10);
+        assertEquals("mail", ongoing.packageName);
+        withKeepAlive.add("maps", 0, 0, 5);
+        assertEquals("maps", ongoing.packageName);
+        withKeepAlive.setOn(ongoing.id, false);
+        assertEquals("mail", ongoing.packageName);
+        now = new TimerEngine.Time(110000, 19000, 2);
+        withKeepAlive.fire(ongoing.id, 110000);
+        assertNull(ongoing);
+    }
+
+    @Test public void switchingOffKeepAliveLeavesAlarmsAndHonorsThePreferenceAfterRestart() {
+        withKeepAlive.add("maps", 0, 1, 0);
+        String id = ongoing.id;
+        enabled = false;
+        withKeepAlive.refreshKeepAlive();
+        assertNull(ongoing);
+        assertEquals(Long.valueOf(160000), scheduled.get(id));
+        now = new TimerEngine.Time(115000, 500, 3);
+        withKeepAlive.restart();
+        assertNull(ongoing);
+        assertEquals(Long.valueOf(160000), scheduled.get(id));
+        enabled = true;
+        withKeepAlive.restart();
+        assertEquals("maps", ongoing.packageName);
+        withKeepAlive.delete(id);
+        assertNull(ongoing);
     }
 }

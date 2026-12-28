@@ -25,6 +25,16 @@ final class WakeNotifications implements TimerEngine.Notifications {
         this.context = context;
     }
 
+    @Override public void keepAlive(Timer next) {
+        Intent service = new Intent(context, KeepAliveService.class);
+        if (next == null) {
+            context.stopService(service);
+        } else if ((Build.VERSION.SDK_INT >= 26 ? context.startForegroundService(service)
+                : context.startService(service)) == null) {
+            throw new IllegalStateException("Keep Alive service unavailable");
+        }
+    }
+
     @Override public void alert() {
         AudioManager audio = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
         int mode = audio.getRingerMode();
