@@ -1,4 +1,8 @@
 <resources>
+    <string name="keep_alive">Keep Alive</string>
+    <string name="keep_alive_switch">Keep Alive · Show an ongoing notification while any Timer is on</string>
+    <string name="keep_alive_next">%1$s · %2$s</string>
+    <string name="log_keep_alive_failed">Could not update Keep Alive. Timer schedules are unchanged.</string>
     <string name="app_name">Wakeup Assistant</string>
     <string name="app_picker">App picker</string>
     <string name="search_apps">Search apps by name</string>

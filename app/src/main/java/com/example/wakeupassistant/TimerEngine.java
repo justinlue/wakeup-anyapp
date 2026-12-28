@@ -29,6 +29,7 @@ public final class TimerEngine {
     }
 
     public interface Storage {
+        default boolean keepAliveEnabled() { return true; }
         List<Timer> load();
         void save(List<Timer> timers);
     }
@@ -43,6 +44,7 @@ public final class TimerEngine {
     public interface Notifications {
         void show(String packageName, Result reason);
         default void alert() {}
+        default void keepAlive(Timer next) {}
     }
     public interface TestAlarm { void schedule(String packageName, long atMillis); }
     public interface Wake {
@@ -82,6 +84,29 @@ public final class TimerEngine {
 
     public List<Timer> timers() {
         return storage.load();
+    }
+
+    public Timer nextKeepAliveTimer() {
+        if (!storage.keepAliveEnabled()) return null;
+        Timer next = null;
+        for (Timer timer : timers()) {
+            if (timer.on && (next == null || timer.endMillis < next.endMillis)) next = timer;
+        }
+        return next;
+    }
+
+    public void refreshKeepAlive() {
+        Timer next = nextKeepAliveTimer();
+        try {
+            notifications.keepAlive(next);
+        } catch (SecurityException | IllegalStateException denied) {
+            keepAliveFailed(next);
+        }
+    }
+
+    void keepAliveFailed(Timer next) {
+        record(new Event(Event.Kind.KEEP_ALIVE_FAILED,
+                next == null ? "" : next.packageName, clock.now().wallMillis));
     }
 
     public List<Event> events() {
@@ -162,6 +187,7 @@ public final class TimerEngine {
                         handleOccurrence(timers, i, now, false);
                     }
                 }
+                refreshKeepAlive();
                 return;
             }
         }
@@ -181,6 +207,7 @@ public final class TimerEngine {
         for (int i = 0; i < timers.size(); i++) {
             if (timers.get(i).on) handleOccurrence(timers, i, now, restarted);
         }
+        refreshKeepAlive();
     }
 
     private void handleOccurrence(List<Timer> timers, int i, Time now, boolean restarted) {
@@ -262,6 +289,7 @@ public final class TimerEngine {
             alarms.cancel(id);
             timers.set(index, timer.withState(timer.endMillis, timer.endElapsedMillis, timer.boot, false, timer.offsetMillis));
             storage.save(timers);
+            refreshKeepAlive();
         }
     }
 
@@ -273,6 +301,7 @@ public final class TimerEngine {
                 storage.save(timers);
                 alarms.cancel(id);
                 record(new Event(Event.Kind.DELETED, removed.packageName, clock.now().wallMillis));
+                refreshKeepAlive();
                 return;
             }
         }
@@ -356,5 +385,6 @@ public final class TimerEngine {
         else timers.set(index, timer);
         storage.save(timers);
         record(new Event(Event.Kind.SET, timer.packageName, now.wallMillis));
+        refreshKeepAlive();
     }
 }
