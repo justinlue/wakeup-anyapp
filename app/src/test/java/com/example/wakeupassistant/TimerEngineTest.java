@@ -34,6 +34,111 @@ public class TimerEngineTest {
     private final List<String> notices = new ArrayList<>();
     private TimerEngine.Completion pending;
 
+    @Test public void earlierMissesDoNotSwallowTodaysOnTimeRepeat() {
+        TimeZone utc = TimeZone.getTimeZone("UTC");
+        now = new TimerEngine.Time(0, 0, 2, utc);
+        async.addRepeating("maps", 1, 0, 127);
+        now = new TimerEngine.Time(90060000, 1000, 3, utc);
+        async.restart();
+        async.restore();
+        assertEquals(java.util.Collections.singletonList("maps/MISSED"), notices);
+        assertEquals(java.util.Collections.singletonList("maps"), wakes);
+        assertEquals(Long.valueOf(176400000), scheduled.get(saved.get(0).id));
+    }
+
+    @Test public void exactAlarmDenialLeavesFutureTimerForRetryAndStillProcessesOverdueTimers() {
+        async.add("maps", 1, 0, 0);
+        async.add("mail", 0, 0, 5);
+        scheduled.clear();
+        now = new TimerEngine.Time(200000, 109000, 2);
+        TimerEngine denied = new TimerEngine(clock, storage, new TimerEngine.Alarms() {
+            public void cancel(String id) {}
+            public void schedule(String id, long at) { throw new SecurityException(); }
+        }, wakes::add, log, (target, reason) -> notices.add(target + "/" + reason));
+        denied.restore();
+        assertEquals(java.util.Collections.singletonList("mail/MISSED"), notices);
+        assertEquals(Event.Kind.ALARM_DENIED, denied.events().get(1).kind);
+        assertTrue(denied.timers().get(0).on);
+        async.restore();
+        assertEquals(Long.valueOf(3700000), scheduled.get(saved.get(0).id));
+    }
+
+    @Test public void newZoneRetainsLocalClockTimesAndForwardJumpReportsSkippedTimes() {
+        now = new TimerEngine.Time(0, 0, 2, TimeZone.getTimeZone("UTC"));
+        async.addOneTime("maps", 7, 30);
+        async.addRepeating("mail", 8, 0, 16); // Thursday
+        TimeZone east = TimeZone.getTimeZone("GMT+02:00");
+        now = new TimerEngine.Time(0, 0, 2, east);
+        async.restore();
+        assertEquals(Long.valueOf(19800000), scheduled.get(saved.get(0).id));
+        assertEquals(Long.valueOf(21600000), scheduled.get(saved.get(1).id));
+        now = new TimerEngine.Time(21900000, 1000, 2, east);
+        async.restore();
+        assertTrue(wakes.isEmpty());
+        assertEquals(2, notices.size());
+        assertEquals(Long.valueOf(626400000), scheduled.get(saved.get(1).id));
+    }
+
+    @Test public void withoutBootCountOnlyTheRestartBroadcastResetsElapsedTime() {
+        now = new TimerEngine.Time(100000, 30000, -1);
+        engine.add("mail", 0, 1, 0);
+        now = new TimerEngine.Time(600000, 40000, -1);
+        engine.restore();
+        assertEquals(Long.valueOf(650000), scheduled.get(saved.get(0).id));
+        now = new TimerEngine.Time(640000, 5000, -1);
+        engine.restart();
+        assertEquals(Long.valueOf(650000), scheduled.get(saved.get(0).id));
+        now = new TimerEngine.Time(641000, 15000, -1);
+        engine.restore();
+        assertEquals(java.util.Collections.singletonList("mail"), wakes);
+    }
+
+    @Test public void restartCountsPowerOffTimeThenElapsedTimeSurvivesClockAndZoneChanges() {
+        async.add("maps", 0, 0, 10);
+        async.add("mail", 0, 5, 0);
+        now = new TimerEngine.Time(200000, 2000, 3);
+        async.restart();
+        assertEquals(java.util.Collections.singletonList("maps/MISSED"), notices);
+        assertTrue(wakes.isEmpty());
+        assertEquals(Long.valueOf(400000), scheduled.get(saved.get(1).id));
+        now = new TimerEngine.Time(500000, 12000, 3, TimeZone.getTimeZone("GMT+02:00"));
+        async.restore();
+        assertEquals(Long.valueOf(690000), scheduled.get(saved.get(1).id));
+        async.fire(saved.get(1).id, 400000);
+        assertTrue(wakes.isEmpty());
+    }
+
+    @Test public void reopeningCollapsesSeveralMissedDaysAndRestoresFutureAlarmsOnce() {
+        TimeZone utc = TimeZone.getTimeZone("UTC");
+        now = new TimerEngine.Time(0, 0, 1, utc);
+        async.addRepeating("maps", 1, 0, 127);
+        async.addOneTime("mail", 2, 0);
+        scheduled.clear();
+        now = new TimerEngine.Time(3 * 86400000L + 7200000, 0, 2, utc);
+        async.restore();
+        scheduled.clear();
+        async.restore();
+        assertEquals(java.util.Arrays.asList("maps/MISSED", "mail/MISSED"), notices);
+        assertTrue(wakes.isEmpty());
+        assertFalse(async.timers().get(1).on);
+        assertEquals(1, scheduled.size());
+        assertEquals(Long.valueOf(349200000L), scheduled.get(saved.get(0).id));
+    }
+
+    @Test public void exactlyAMinuteLateFiresButOneMillisecondLaterOnlyOffersATap() {
+        async.add("maps", 0, 0, 5);
+        async.add("mail", 0, 0, 10);
+        now = new TimerEngine.Time(165000, 74000, 2);
+        async.fire(saved.get(0).id, 105000);
+        now = new TimerEngine.Time(170001, 79001, 2);
+        async.fire(saved.get(1).id, 110000);
+        assertEquals(java.util.Collections.singletonList("maps"), wakes);
+        assertEquals(java.util.Collections.singletonList("mail/MISSED"), notices);
+        assertFalse(async.timers().get(1).on);
+        assertEquals(Event.Kind.MISSED, async.events().get(0).kind);
+        assertEquals(60001, async.events().get(0).lateMillis);
+    }
+
     @Test public void onlyFailedRequestsLeaveANotification() {
         async.fireTest("maps");
         pending.complete(TimerEngine.Result.REQUESTED);
@@ -173,6 +278,25 @@ public class TimerEngineTest {
         start.setOn(start.timers().get(0).id, false);
         String id = start.timers().get(1).id;
         assertTrue(start.save(id, "maps", Timer.Kind.REPEATING, 7, 0, 0, fridaySunday, "", false, false));
+    }
+
+    @Test public void missedRepeatKeepsLabelAndAlertsOnlyForTheNextTimelyFire() {
+        List<String> results = new ArrayList<>();
+        TimerEngine receiver = new TimerEngine(clock, storage, alarms, wakes::add, log,
+                new TimerEngine.Notifications() {
+                    public void show(String target, TimerEngine.Result reason) { results.add(reason.name()); }
+                    public void alert() { results.add("alert"); }
+                });
+        now = new TimerEngine.Time(0, 0, 1, TimeZone.getTimeZone("UTC"));
+        receiver.save(null, "maps", Timer.Kind.REPEATING, 0, 1, 0, 127, "Trip", true, false);
+        now = new TimerEngine.Time(120001, 0, 2, TimeZone.getTimeZone("UTC"));
+        receiver.restart();
+        assertEquals(java.util.Collections.singletonList("MISSED"), results);
+        assertEquals("Trip", receiver.timers().get(0).label);
+        now = new TimerEngine.Time(86460000, 0, 2, TimeZone.getTimeZone("UTC"));
+        receiver.restore();
+        assertEquals(java.util.Arrays.asList("MISSED", "alert"), results);
+        assertEquals(java.util.Collections.singletonList("maps"), wakes);
     }
 
     @Test public void newestAlarmArrivingFirstStillWakesInCreationOrderAndAlertsOnlyOnce() {

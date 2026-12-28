@@ -28,7 +28,8 @@ final class CountdownStorage implements TimerEngine.Storage {
                         row.getInt("boot"), row.getBoolean("on"),
                         Timer.Kind.valueOf(row.optString("kind", Timer.Kind.COUNTDOWN.name())),
                         row.optInt("hour"), row.optInt("minute"), row.optInt("days"),
-                        row.optString("label", ""), row.optBoolean("alert", false)));
+                        row.optString("label", ""), row.optBoolean("alert", false),
+                        row.optInt("offset", Integer.MIN_VALUE)));
             }
             return timers;
         } catch (JSONException e) {
@@ -43,7 +44,7 @@ final class CountdownStorage implements TimerEngine.Storage {
                 rows.put(new JSONObject().put("id", timer.id).put("package", timer.packageName)
                         .put("duration", timer.durationMillis).put("end", timer.endMillis)
                         .put("elapsedEnd", timer.endElapsedMillis).put("boot", timer.boot)
-                        .put("on", timer.on).put("kind", timer.kind.name())
+                        .put("offset", timer.offsetMillis).put("on", timer.on).put("kind", timer.kind.name())
                         .put("label", timer.label).put("alert", timer.alert)
                         .put("hour", timer.hour).put("minute", timer.minute).put("days", timer.days));
             }

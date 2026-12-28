@@ -66,4 +66,7 @@
     <string name="log_unlock_timeout">Wake · Unlock timed out</string>
     <string name="log_manual_requested">Manual wake · Asked Android to open the app</string>
     <string name="log_manual_failed">Manual wake · Could not request that Android open the app</string>
+    <string name="missed">Missed timer</string>
+    <string name="log_missed">Missed timer · %1$d ms late</string>
+    <string name="log_alarm_denied">Timer could not be scheduled. Allow alarms and reminders.</string>
 </resources>

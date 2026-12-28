@@ -2,7 +2,7 @@ package com.example.wakeupassistant;
 
 public final class Event {
     public enum Kind {
-        TEST_FIRED, BLOCKED, UNLOCK_TIMED_OUT,
+        ALARM_DENIED, MISSED, TEST_FIRED, BLOCKED, UNLOCK_TIMED_OUT,
         SET, DELETED, FIRED, WAKE_REQUESTED, WAKE_FAILED, MANUAL_REQUESTED, MANUAL_FAILED
     }
 

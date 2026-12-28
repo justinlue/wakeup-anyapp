@@ -5,6 +5,7 @@ import java.util.TimeZone;
 import java.util.UUID;
 
 public final class TimerEngine {
+    private static final long GRACE_MILLIS = 60000L;
     private static final int EVENT_LIMIT = 200;
 
     public interface Clock { Time now(); }
@@ -37,7 +38,7 @@ public final class TimerEngine {
         void schedule(String id, long atMillis);
     }
 
-    public enum Result { REQUESTED, FAILED, BLOCKED, UNLOCK_TIMED_OUT }
+    public enum Result { REQUESTED, FAILED, BLOCKED, UNLOCK_TIMED_OUT, MISSED }
     public interface Completion { void complete(Result result); }
     public interface Notifications {
         void show(String packageName, Result reason);
@@ -142,7 +143,7 @@ public final class TimerEngine {
                 for (int i = 0; i < timers.size(); i++) {
                     Timer timer = timers.get(i);
                     if (timer.on && timer.endMillis == occurrenceMillis) {
-                        handleOccurrence(timers, i, now);
+                        handleOccurrence(timers, i, now, false);
                     }
                 }
                 return;
@@ -150,20 +151,79 @@ public final class TimerEngine {
         }
     }
 
-    private void handleOccurrence(List<Timer> timers, int i, Time now) {
+    public void restore() {
+        restore(false);
+    }
+
+    public void restart() {
+        restore(true);
+    }
+
+    private void restore(boolean restarted) {
+        Time now = clock.now();
+        List<Timer> timers = timers();
+        for (int i = 0; i < timers.size(); i++) {
+            if (timers.get(i).on) handleOccurrence(timers, i, now, restarted);
+        }
+    }
+
+    private void handleOccurrence(List<Timer> timers, int i, Time now, boolean restarted) {
         Timer timer = timers.get(i);
+        if (timer.kind == Timer.Kind.COUNTDOWN) {
+            // Older Android versions have no boot count. A boot broadcast or
+            // elapsed time earlier than creation invalidates that saved clock.
+            boolean sameBoot = now.boot == timer.boot && (now.boot >= 0 || (!restarted
+                    && now.elapsedMillis >= timer.endElapsedMillis - timer.durationMillis));
+            long remaining = sameBoot ? timer.endElapsedMillis - now.elapsedMillis
+                    : timer.endMillis - now.wallMillis;
+            timer = timer.withState(
+                    now.wallMillis + remaining, now.elapsedMillis + remaining, now.boot, true, timer.offsetMillis);
+        } else {
+            long end = ClockSchedule.localOccurrence(timer, now.zone);
+            timer = timer.withState(end, 0, -1, true, now.zone.getOffset(end));
+        }
+        long late = now.wallMillis - timer.endMillis;
+        if (late < 0) {
+            Timer previous = timers.get(i);
+            if (previous.endMillis != timer.endMillis || previous.boot != timer.boot
+                    || previous.endElapsedMillis != timer.endElapsedMillis
+                    || previous.offsetMillis != timer.offsetMillis) {
+                timers.set(i, timer);
+                storage.save(timers);
+            }
+            restoreAlarm(timer, now);
+            return;
+        }
         boolean repeat = timer.kind == Timer.Kind.REPEATING;
-        long end = repeat ? following(timer, Math.max(now.wallMillis, timer.endMillis), now.zone)
-                : timer.endMillis;
-        if (repeat) alarms.schedule(timer.id, end);
-        timers.set(i, timer.withState(end, timer.endElapsedMillis, timer.boot, repeat));
+        long end = repeat ? ClockSchedule.next(now.wallMillis, now.zone,
+                timer.hour, timer.minute, timer.days) : timer.endMillis;
+        Timer next = timer.withState(end, timer.endElapsedMillis, timer.boot, repeat,
+                repeat ? now.zone.getOffset(end) : timer.offsetMillis);
+        timers.set(i, next);
         storage.save(timers);
-        long late = now.boot >= 0 && now.boot == timer.boot
-                ? now.elapsedMillis - timer.endElapsedMillis
-                : now.wallMillis - timer.endMillis;
-        record(new Event(Event.Kind.FIRED, timer.packageName, now.wallMillis, Math.max(0, late)));
+        if (repeat) restoreAlarm(next, now);
+        else alarms.cancel(timer.id);
+        if (late > GRACE_MILLIS) {
+            record(new Event(Event.Kind.MISSED, timer.packageName, now.wallMillis, late));
+            notifications.show(timer.packageName, Result.MISSED);
+            if (!repeat) return;
+            // The oldest occurrence was missed, but a later one may still be due.
+            long recent = ClockSchedule.next(now.wallMillis - GRACE_MILLIS - 1, now.zone,
+                    timer.hour, timer.minute, timer.days);
+            if (recent > now.wallMillis) return;
+            late = now.wallMillis - recent;
+        }
+        record(new Event(Event.Kind.FIRED, timer.packageName, now.wallMillis, late));
         if (timer.alert) notifications.alert();
         scheduledWake(timer.packageName);
+    }
+
+    private void restoreAlarm(Timer timer, Time now) {
+        try {
+            alarms.schedule(timer.id, timer.endMillis);
+        } catch (SecurityException denied) {
+            record(new Event(Event.Kind.ALARM_DENIED, timer.packageName, now.wallMillis));
+        }
     }
 
     public void setOn(String id, boolean on) {
@@ -176,7 +236,7 @@ public final class TimerEngine {
             schedule(timers, index, enable(timer, now), now);
         } else {
             alarms.cancel(id);
-            timers.set(index, timer.withState(timer.endMillis, timer.endElapsedMillis, timer.boot, false));
+            timers.set(index, timer.withState(timer.endMillis, timer.endElapsedMillis, timer.boot, false, timer.offsetMillis));
             storage.save(timers);
         }
     }
@@ -226,7 +286,7 @@ public final class TimerEngine {
         long duration = countdown ? durationMillis(hours, minutes, seconds) : 0;
         Timer timer = new Timer(id == null ? UUID.randomUUID().toString() : id, packageName,
                 duration, 0, 0, -1, false, kind, countdown ? 0 : hours, countdown ? 0 : minutes,
-                kind == Timer.Kind.REPEATING ? days : 0, label.trim(), alert);
+                kind == Timer.Kind.REPEATING ? days : 0, label.trim(), alert, Integer.MIN_VALUE);
         List<Timer> timers = timers();
         int index = id == null ? timers.size() : indexOf(timers, id);
         Timer enabled = enable(timer, now);
@@ -268,10 +328,10 @@ public final class TimerEngine {
     private static Timer enable(Timer timer, Time now) {
         if (timer.kind == Timer.Kind.COUNTDOWN) {
             return timer.withState(now.wallMillis + timer.durationMillis,
-                    now.elapsedMillis + timer.durationMillis, now.boot, true);
+                    now.elapsedMillis + timer.durationMillis, now.boot, true, timer.offsetMillis);
         }
         long end = ClockSchedule.next(now.wallMillis, now.zone, timer.hour, timer.minute, timer.days);
-        return timer.withState(end, 0, -1, true);
+        return timer.withState(end, 0, -1, true, now.zone.getOffset(end));
     }
 
     private void schedule(List<Timer> timers, int index, Timer timer, Time now) {
