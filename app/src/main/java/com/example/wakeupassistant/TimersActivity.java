@@ -29,11 +29,12 @@ public final class TimersActivity extends AppCompatActivity {
     private final SharedPreferences.OnSharedPreferenceChangeListener changes =
             (prefs, key) -> refresh();
     private AndroidTimers timers;
+    private ActivityTimersBinding binding;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         timers = new AndroidTimers(this);
-        ActivityTimersBinding binding = ActivityTimersBinding.inflate(getLayoutInflater());
+        binding = ActivityTimersBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
         binding.pick.setOnClickListener(v ->
                 startActivity(new Intent(this, AppPickerActivity.class)));
@@ -53,6 +54,12 @@ public final class TimersActivity extends AppCompatActivity {
         timers.engine.restore();
         timers.preferences.registerOnSharedPreferenceChangeListener(changes);
         refresh();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        binding.setup.setText(new SetupChecklist(this).complete()
+                ? R.string.setup_log : R.string.setup_incomplete);
     }
 
     @Override protected void onStop() {

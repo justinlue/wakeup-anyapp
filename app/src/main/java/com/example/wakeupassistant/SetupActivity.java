@@ -5,11 +5,13 @@ import android.content.ClipboardManager;
 import android.content.SharedPreferences;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.View;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.wakeupassistant.databinding.ActivitySetupBinding;
+import com.example.wakeupassistant.databinding.RowSetupBinding;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -33,6 +35,27 @@ public final class SetupActivity extends AppCompatActivity {
         super.onStart();
         log.preferences.registerOnSharedPreferenceChangeListener(changes);
         refresh();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        SetupChecklist checklist = new SetupChecklist(this);
+        binding.checklist.removeAllViews();
+        for (SetupChecklist.Item item : checklist.items) {
+            RowSetupBinding row = RowSetupBinding.inflate(getLayoutInflater(), binding.checklist, true);
+            String title = getString(item.title);
+            row.steps.setText(item.steps);
+            if (item.manualKey == null) {
+                row.title.setText(getString(item.done ? R.string.setup_done : R.string.setup_needed, title));
+                row.confirmation.setVisibility(View.GONE);
+            } else {
+                row.title.setText(title);
+                row.confirmation.setChecked(item.done);
+                row.confirmation.setOnCheckedChangeListener((button, done) -> checklist.confirm(item, done));
+            }
+            row.settings.setContentDescription(getString(R.string.settings_for, title));
+            row.settings.setOnClickListener(v -> SetupChecklist.open(this, item.shortcut));
+        }
     }
 
     @Override protected void onStop() {

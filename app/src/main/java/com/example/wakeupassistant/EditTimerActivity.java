@@ -1,7 +1,6 @@
 package com.example.wakeupassistant;
 
 import android.app.AlarmManager;
-import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
@@ -122,7 +121,10 @@ public final class EditTimerActivity extends AppCompatActivity {
             draft.options(binding.label.getText().toString(), binding.alert.isChecked());
             if (Build.VERSION.SDK_INT >= 31 && Build.VERSION.SDK_INT <= 32
                     && !getSystemService(AlarmManager.class).canScheduleExactAlarms()) {
-                grant(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, R.string.need_alarms);
+                binding.message.setText(R.string.need_alarms);
+                Toast.makeText(this, R.string.need_alarms, Toast.LENGTH_LONG).show();
+                SetupChecklist.open(this, new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                        Uri.fromParts("package", getPackageName(), null)));
                 return;
             }
             TimerEngine engine = new AndroidTimers(this).engine;
@@ -138,16 +140,6 @@ public final class EditTimerActivity extends AppCompatActivity {
             binding.message.setText(R.string.duration_limits);
         } catch (SecurityException denied) {
             binding.message.setText(R.string.need_alarms);
-        }
-    }
-
-    private void grant(String action, int explanation) {
-        binding.message.setText(explanation);
-        Toast.makeText(this, explanation, Toast.LENGTH_LONG).show();
-        try {
-            startActivity(new Intent(action, Uri.fromParts("package", getPackageName(), null)));
-        } catch (ActivityNotFoundException | SecurityException unavailable) {
-            binding.message.setText(getString(R.string.open_settings, getString(explanation)));
         }
     }
 }

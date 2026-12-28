@@ -15,6 +15,8 @@ import android.media.RingtoneManager;
 import android.os.Build;
 import android.os.Vibrator;
 
+import androidx.core.app.NotificationManagerCompat;
+
 import java.util.UUID;
 
 final class WakeNotifications implements TimerEngine.Notifications {
@@ -23,6 +25,15 @@ final class WakeNotifications implements TimerEngine.Notifications {
 
     WakeNotifications(Context context) {
         this.context = context;
+    }
+
+    static boolean enabled(Context context) {
+        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return false;
+        if (Build.VERSION.SDK_INT < 26) return true;
+        NotificationChannel channel = context.getSystemService(NotificationManager.class)
+                .getNotificationChannel(CHANNEL);
+        // The first fallback notification creates this channel.
+        return channel == null || channel.getImportance() != NotificationManager.IMPORTANCE_NONE;
     }
 
     @Override public void alert() {
