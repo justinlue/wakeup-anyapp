@@ -30,7 +30,16 @@ public final class TimerEngine {
         void schedule(String id, long atMillis);
     }
 
-    public interface Wake { boolean request(String packageName); }
+    public enum Result { REQUESTED, FAILED, BLOCKED, UNLOCK_TIMED_OUT }
+    public interface Completion { void complete(Result result); }
+    public interface Notifications { void show(String packageName, Result reason); }
+    public interface TestAlarm { void schedule(String packageName, long atMillis); }
+    public interface Wake {
+        boolean request(String packageName);
+        default void scheduled(String packageName, Completion completion) {
+            completion.complete(request(packageName) ? Result.REQUESTED : Result.FAILED);
+        }
+    }
 
     public interface EventLog {
         List<Event> load();
@@ -40,11 +49,18 @@ public final class TimerEngine {
     private final EventLog log;
 
     private final Wake wake;
+    private final Notifications notifications;
     private final Clock clock;
     private final Storage storage;
     private final Alarms alarms;
 
     public TimerEngine(Clock clock, Storage storage, Alarms alarms, Wake wake, EventLog log) {
+        this(clock, storage, alarms, wake, log, (target, reason) -> {});
+    }
+
+    public TimerEngine(Clock clock, Storage storage, Alarms alarms, Wake wake, EventLog log,
+                       Notifications notifications) {
+        this.notifications = notifications;
         this.log = log;
         this.wake = wake;
         this.clock = clock;
@@ -68,13 +84,34 @@ public final class TimerEngine {
     }
 
     public boolean manualWake(String packageName) {
-        return requestAndRecord(packageName, Event.Kind.MANUAL_REQUESTED, Event.Kind.MANUAL_FAILED);
+        boolean requested = wake.request(packageName);
+        record(new Event(requested ? Event.Kind.MANUAL_REQUESTED : Event.Kind.MANUAL_FAILED,
+                packageName, clock.now().wallMillis));
+        return requested;
     }
 
-    private boolean requestAndRecord(String packageName, Event.Kind success, Event.Kind failure) {
-        boolean requested = wake.request(packageName);
-        record(new Event(requested ? success : failure, packageName, clock.now().wallMillis));
-        return requested;
+    public void testWake(String packageName, TestAlarm alarm) {
+        alarm.schedule(packageName, clock.now().wallMillis + 10000);
+    }
+
+    public void fireTest(String packageName) {
+        record(new Event(Event.Kind.TEST_FIRED, packageName, clock.now().wallMillis));
+        scheduledWake(packageName);
+    }
+
+    private void scheduledWake(String packageName) {
+        wake.scheduled(packageName, result -> {
+            Event.Kind kind;
+            switch (result) {
+                case REQUESTED: kind = Event.Kind.WAKE_REQUESTED; break;
+                case FAILED: kind = Event.Kind.WAKE_FAILED; break;
+                case BLOCKED: kind = Event.Kind.BLOCKED; break;
+                case UNLOCK_TIMED_OUT: kind = Event.Kind.UNLOCK_TIMED_OUT; break;
+                default: throw new AssertionError(result);
+            }
+            record(new Event(kind, packageName, clock.now().wallMillis));
+            if (result != Result.REQUESTED) notifications.show(packageName, result);
+        });
     }
 
     public void fire(String id) {
@@ -91,7 +128,7 @@ public final class TimerEngine {
                         : now.wallMillis - timer.endMillis;
                 record(new Event(Event.Kind.FIRED, timer.packageName, now.wallMillis,
                         Math.max(0, late)));
-                requestAndRecord(timer.packageName, Event.Kind.WAKE_REQUESTED, Event.Kind.WAKE_FAILED);
+                scheduledWake(timer.packageName);
                 return;
             }
         }

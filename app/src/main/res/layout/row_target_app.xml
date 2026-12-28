@@ -34,5 +34,11 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/wake_now" />
+
+        <Button
+            android:id="@+id/test_wake"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/test_wake" />
     </LinearLayout>
 </LinearLayout>

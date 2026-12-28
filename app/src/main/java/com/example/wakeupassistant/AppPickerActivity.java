@@ -101,6 +101,16 @@ public final class AppPickerActivity extends AppCompatActivity {
         }
     }
 
+    private void testWake(TargetApp app) {
+        try {
+            new AndroidTimers(this).engine.testWake(app.packageName,
+                    (target, at) -> TestWakeReceiver.schedule(this, target, at));
+            Toast.makeText(this, getString(R.string.test_scheduled, app.name), Toast.LENGTH_LONG).show();
+        } catch (SecurityException denied) {
+            Toast.makeText(this, R.string.test_needs_alarms, Toast.LENGTH_LONG).show();
+        }
+    }
+
     private final class AppsAdapter extends BaseAdapter {
         final List<TargetApp> visible = new ArrayList<>();
 
@@ -116,6 +126,8 @@ public final class AppPickerActivity extends AppCompatActivity {
             TargetApp app = getItem(position);
             row.name.setText(app.name);
             row.icon.setImageDrawable(app.icon);
+            row.testWake.setContentDescription(getString(R.string.test_wake_app, app.name));
+            row.testWake.setOnClickListener(v -> testWake(app));
             row.wake.setContentDescription(getString(R.string.wake_app, app.name));
             row.wake.setOnClickListener(v -> wake(app));
             row.countdown.setContentDescription(getString(R.string.countdown_for, app.name));

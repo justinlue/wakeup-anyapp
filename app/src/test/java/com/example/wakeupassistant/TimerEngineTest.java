@@ -29,6 +29,49 @@ public class TimerEngineTest {
     };
     private final TimerEngine engine = new TimerEngine(clock, storage, alarms, wakes::add, log);
 
+    private final List<String> notices = new ArrayList<>();
+    private TimerEngine.Completion pending;
+
+    @Test public void onlyFailedRequestsLeaveANotification() {
+        async.fireTest("maps");
+        pending.complete(TimerEngine.Result.REQUESTED);
+        assertEquals(Event.Kind.WAKE_REQUESTED, async.events().get(0).kind);
+        assertTrue(notices.isEmpty());
+        async.fireTest("notes");
+        pending.complete(TimerEngine.Result.FAILED);
+        assertEquals(Event.Kind.WAKE_FAILED, async.events().get(0).kind);
+        assertEquals("notes/FAILED", notices.get(0));
+    }
+
+    @Test public void unlockTimeoutOffersRetryForFiredTimer() {
+        async.add("mail", 0, 0, 5);
+        async.fire(async.timers().get(0).id);
+        assertTrue(notices.isEmpty());
+        pending.complete(TimerEngine.Result.UNLOCK_TIMED_OUT);
+        assertEquals(Event.Kind.UNLOCK_TIMED_OUT, async.events().get(0).kind);
+        assertEquals("mail/UNLOCK_TIMED_OUT", notices.get(0));
+    }
+    private final TimerEngine async = new TimerEngine(clock, storage, alarms, new TimerEngine.Wake() {
+        public boolean request(String target) { return wakes.add(target); }
+        public void scheduled(String target, TimerEngine.Completion completion) {
+            wakes.add(target);
+            pending = completion;
+        }
+    }, log, (target, reason) -> notices.add(target + "/" + reason));
+
+    @Test public void blockedTestWakeOffersRetryWithoutCreatingATimer() {
+        async.testWake("maps", scheduled::put);
+        assertTrue(async.timers().isEmpty());
+        assertEquals(1, scheduled.size());
+        assertEquals(Long.valueOf(110000), scheduled.get("maps"));
+        async.fireTest("maps");
+        assertEquals("maps", wakes.get(0));
+        assertEquals(Event.Kind.TEST_FIRED, async.events().get(0).kind);
+        pending.complete(TimerEngine.Result.BLOCKED);
+        assertEquals(Event.Kind.BLOCKED, async.events().get(0).kind);
+        assertEquals("maps/BLOCKED", notices.get(0));
+    }
+
     @Test public void recordsSettingAndDeletingWithNewestEventFirstAfterReopening() {
         engine.add("maps", 0, 0, 5);
         String id = engine.timers().get(0).id;

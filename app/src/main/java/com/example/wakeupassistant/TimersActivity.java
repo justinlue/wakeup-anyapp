@@ -35,6 +35,11 @@ public final class TimersActivity extends AppCompatActivity {
                 startActivity(new Intent(this, SetupActivity.class)));
         binding.timers.setEmptyView(binding.empty);
         binding.timers.setAdapter(adapter);
+        if (state == null && android.os.Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 1);
+        }
     }
 
     @Override protected void onStart() {

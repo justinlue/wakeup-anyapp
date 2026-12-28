@@ -28,6 +28,27 @@ Run the Timer engine JUnit tests from the same directory with
 - Repeat in light and dark mode. Check that the search field and buttons stay
   clear of the system bars and keyboard.
 
+### Sleeping or locked phone
+
+- Allow notifications when prompted on Android 13 or later. In system settings
+  allow **Display over other apps** and, on Android 12, **Alarms and reminders**
+  for Wakeup Assistant. On vivo check the background pop-up and lock-screen
+  display switches if the Wake screen never appears.
+- With no lock, choose **Test in 10s** in the App picker and turn off the
+  screen. Check the display wakes and the Target App appears. Repeat with a
+  swipe lock. Confirm no Test Wake was added to **Timers**.
+- With a PIN, pattern or password, check that Android requires an unlock
+  before the Target App appears. Repeat with a real Countdown and leave the
+  phone locked. After 60 seconds the Wake screen should close, the display
+  should be free to sleep and a notification should remain.
+- Turn off **Display over other apps** and repeat **Test in 10s**. Expect
+  only a notification. Tap it, unlock if prompted and check the Target App
+  appears and the notification clears. Restore the permission.
+- Where possible, block background pop-ups on vivo while leaving overlay
+  access on. Check for a notification after about four seconds. Compare
+  **Setup and log** entries for blocked, unlock timeout and successful
+  requests. A request means Android was asked to open the app.
+
 ### Countdowns and Event Log
 
 - From **Timers**, tap **Choose app to wake** and choose **Countdown**.
