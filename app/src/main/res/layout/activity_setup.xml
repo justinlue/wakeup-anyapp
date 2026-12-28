@@ -11,6 +11,15 @@
         android:text="@string/setup_log"
         android:textAppearance="?attr/textAppearanceHeadline5" />
 
+    <androidx.appcompat.widget.SwitchCompat
+        android:id="@+id/keep_alive"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="48dp"
+        android:layout_marginLeft="16dp"
+        android:layout_marginRight="16dp"
+        android:text="@string/keep_alive_switch" />
+
     <Button
         android:id="@+id/copy"
         android:layout_width="match_parent"
