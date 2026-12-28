@@ -17,7 +17,7 @@ final class ClockSchedule {
         local.set(Calendar.SECOND, 0);
         local.set(Calendar.MILLISECOND, 0);
         while (true) {
-            int bit = 1 << (local.get(Calendar.DAY_OF_WEEK) - 1);
+            int bit = Weekday.bit(local.get(Calendar.DAY_OF_WEEK));
             if (days == 0 || (days & bit) != 0) {
                 long candidate = resolve(local.getTimeInMillis(), zone);
                 if (candidate > after) return candidate;
@@ -30,11 +30,15 @@ final class ClockSchedule {
         long end = timer.endMillis;
         int offset = timer.offsetMillis == Integer.MIN_VALUE
                 ? zone.getOffset(end) : timer.offsetMillis;
+        return resolve(chosenLocalTime(timer, end + offset), zone);
+    }
+
+    static long chosenLocalTime(Timer timer, long localMillis) {
         Calendar local = new GregorianCalendar(TimeZone.getTimeZone("UTC"));
-        local.setTimeInMillis(end + offset);
+        local.setTimeInMillis(localMillis);
         local.set(Calendar.HOUR_OF_DAY, timer.hour);
         local.set(Calendar.MINUTE, timer.minute);
-        return resolve(local.getTimeInMillis(), zone);
+        return local.getTimeInMillis();
     }
 
     private static long resolve(long local, TimeZone zone) {

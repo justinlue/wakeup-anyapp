@@ -39,7 +39,7 @@ final class WakeQueue implements TimerEngine.Wake {
         }
         boolean first = active == null;
         if (first) active = new Batch(context);
-        active.requests.add(new Request(packageName, completion));
+        active.add(new Request(packageName, completion));
         if (!first) return;
 
         MAIN.postDelayed(active.watchdog, 4000);
@@ -53,7 +53,7 @@ final class WakeQueue implements TimerEngine.Wake {
     }
 
     static boolean awaitingScreen() {
-        return active != null && active.deadline == 0;
+        return active != null && !active.visible;
     }
 
     // Keep the receiver process alive for the short watchdog, never for the unlock wait.
@@ -68,6 +68,7 @@ final class WakeQueue implements TimerEngine.Wake {
     private static final class Request {
         final String target;
         final TimerEngine.Completion completion;
+        long deadline;
 
         Request(String target, TimerEngine.Completion completion) {
             this.target = target;
@@ -81,7 +82,7 @@ final class WakeQueue implements TimerEngine.Wake {
         private final List<BroadcastReceiver.PendingResult> receivers = new ArrayList<>();
         private final Runnable watchdog = () -> fail(Result.BLOCKED);
         private final PowerManager.WakeLock cpu;
-        private long deadline;
+        private boolean visible;
 
         Batch(Context context) {
             // A sleeping CPU would pause Handler deadlines after alarm delivery.
@@ -91,12 +92,34 @@ final class WakeQueue implements TimerEngine.Wake {
             cpu.acquire(65000);
         }
 
-        long appeared() {
-            if (deadline == 0) {
-                deadline = SystemClock.elapsedRealtime() + 60000;
-                releaseReceivers();
+        void add(Request request) {
+            if (visible) {
+                request.deadline = SystemClock.elapsedRealtime() + 60000;
+                cpu.acquire(65000);
             }
-            return deadline;
+            requests.add(request);
+        }
+
+        void appeared() {
+            if (visible) return;
+            visible = true;
+            long deadline = SystemClock.elapsedRealtime() + 60000;
+            for (Request request : requests) request.deadline = deadline;
+            releaseReceivers();
+        }
+
+        // Arrival order is also expiry order. A later Wake gets its own full minute.
+        long remainingMillis() {
+            if (this != active) return 0;
+            long now = SystemClock.elapsedRealtime();
+            while (!requests.isEmpty()) {
+                long remaining = requests.get(0).deadline - now;
+                if (remaining > 0) return remaining;
+                requests.remove(0).completion.complete(Result.UNLOCK_TIMED_OUT);
+            }
+            active = null;
+            cpu.release();
+            return 0;
         }
 
         private void releaseReceivers() {

@@ -34,6 +34,52 @@ public class TimerEngineTest {
     private final List<String> notices = new ArrayList<>();
     private TimerEngine.Completion pending;
 
+    @Test public void travellingIntoASpringGapCannotReplayTodaysRepeat() {
+        TimerEngine midnight = at(1710028800000L, "UTC"); // 10 March 2024
+        midnight.addRepeating("maps", 2, 30, 127);
+        at(1710037800000L, "UTC").restore(); // 02:30 UTC
+        at(1710046800000L, "America/New_York").restore(); // midnight in New York
+        assertEquals(1710138600000L, midnight.timers().get(0).endMillis); // Monday 02:30 EDT
+    }
+
+    @Test public void testWakeAcceptsExactlyOneMinuteLateAndReportsLaterDeliveryAsMissed() {
+        async.testWake("maps", scheduled::put);
+        async.testWake("mail", scheduled::put);
+        now = new TimerEngine.Time(170000, 79000, 2);
+        async.fireTest("maps", scheduled.get("maps"));
+        now = new TimerEngine.Time(170001, 79001, 2);
+        async.fireTest("mail", scheduled.get("mail"));
+        assertEquals(java.util.Collections.singletonList("maps"), wakes);
+        assertEquals(java.util.Collections.singletonList("mail/MISSED"), notices);
+        assertEquals(Event.Kind.MISSED, async.events().get(0).kind);
+        assertEquals(60001, async.events().get(0).lateMillis);
+    }
+
+    @Test public void rollingBackTheClockCannotReplayAHandledRepeat() {
+        TimeZone utc = TimeZone.getTimeZone("UTC");
+        now = new TimerEngine.Time(21600000, 0, 1, utc);
+        async.addRepeating("mail", 7, 30, 127);
+        now = new TimerEngine.Time(27000000, 0, 1, utc);
+        async.restore();
+        now = new TimerEngine.Time(21600000, 0, 1, utc);
+        async.restore();
+        assertEquals(Long.valueOf(113400000), scheduled.get(saved.get(0).id));
+        now = new TimerEngine.Time(27000000, 0, 1, utc);
+        async.restore();
+        assertEquals(java.util.Collections.singletonList("mail"), wakes);
+    }
+
+    @Test public void westwardTravelUsesTodayWhenTheChosenTimeIsAheadAgain() {
+        now = new TimerEngine.Time(28800000, 0, 1, TimeZone.getTimeZone("UTC"));
+        async.addOneTime("maps", 7, 30);
+        async.addRepeating("mail", 7, 30, 16); // Thursday
+        now = new TimerEngine.Time(28800000, 0, 1, TimeZone.getTimeZone("GMT-02:00"));
+        async.restore();
+        assertEquals(Long.valueOf(34200000), scheduled.get(saved.get(0).id));
+        assertEquals(Long.valueOf(34200000), scheduled.get(saved.get(1).id));
+        assertTrue(notices.isEmpty());
+    }
+
     @Test public void earlierMissesDoNotSwallowTodaysOnTimeRepeat() {
         TimeZone utc = TimeZone.getTimeZone("UTC");
         now = new TimerEngine.Time(0, 0, 2, utc);
@@ -140,11 +186,11 @@ public class TimerEngineTest {
     }
 
     @Test public void onlyFailedRequestsLeaveANotification() {
-        async.fireTest("maps");
+        async.fireTest("maps", now.wallMillis);
         pending.complete(TimerEngine.Result.REQUESTED);
         assertEquals(Event.Kind.WAKE_REQUESTED, async.events().get(0).kind);
         assertTrue(notices.isEmpty());
-        async.fireTest("notes");
+        async.fireTest("notes", now.wallMillis);
         pending.complete(TimerEngine.Result.FAILED);
         assertEquals(Event.Kind.WAKE_FAILED, async.events().get(0).kind);
         assertEquals("notes/FAILED", notices.get(0));
@@ -172,7 +218,7 @@ public class TimerEngineTest {
         assertTrue(async.timers().isEmpty());
         assertEquals(1, scheduled.size());
         assertEquals(Long.valueOf(110000), scheduled.get("maps"));
-        async.fireTest("maps");
+        async.fireTest("maps", now.wallMillis);
         assertEquals("maps", wakes.get(0));
         assertEquals(Event.Kind.TEST_FIRED, async.events().get(0).kind);
         pending.complete(TimerEngine.Result.BLOCKED);
@@ -264,20 +310,20 @@ public class TimerEngineTest {
         // Nov 2 2024 at 12:00 EDT. Next Saturday at noon is 169 hours away.
         TimerEngine saturday = at(1730563200000L, "America/New_York");
         saturday.addRepeating("notes", 12, 0, 64);
-        assertTrue(saturday.save(null, "maps", Timer.Kind.REPEATING, 12, 0, 0, 64, "", false, false));
+        assertTrue(saturday.save(null, TimerDraft.repeating("maps", 12, 0, 64), false));
     }
 
     @Test public void warnsBeforeSavingWhenOnlyLaterRepeatsCoincide() {
         TimerEngine start = at(0, "UTC"); // Thursday
         start.addRepeating("notes", 7, 0, 16 | 1); // Thursday and Sunday
         int fridaySunday = 32 | 1;
-        assertFalse(start.save(null, "maps", Timer.Kind.REPEATING, 7, 0, 0, fridaySunday, "", false, false));
+        assertFalse(start.save(null, TimerDraft.repeating("maps", 7, 0, fridaySunday), false));
         assertEquals(1, scheduled.size());
         assertEquals(1, start.timers().size());
-        assertTrue(start.save(null, "maps", Timer.Kind.REPEATING, 7, 0, 0, fridaySunday, "", false, true));
+        assertTrue(start.save(null, TimerDraft.repeating("maps", 7, 0, fridaySunday), true));
         start.setOn(start.timers().get(0).id, false);
         String id = start.timers().get(1).id;
-        assertTrue(start.save(id, "maps", Timer.Kind.REPEATING, 7, 0, 0, fridaySunday, "", false, false));
+        assertTrue(start.save(id, TimerDraft.repeating("maps", 7, 0, fridaySunday), false));
     }
 
     @Test public void missedRepeatKeepsLabelAndAlertsOnlyForTheNextTimelyFire() {
@@ -288,7 +334,7 @@ public class TimerEngineTest {
                     public void alert() { results.add("alert"); }
                 });
         now = new TimerEngine.Time(0, 0, 1, TimeZone.getTimeZone("UTC"));
-        receiver.save(null, "maps", Timer.Kind.REPEATING, 0, 1, 0, 127, "Trip", true, false);
+        receiver.save(null, TimerDraft.repeating("maps", 0, 1, 127).options("Trip", true), false);
         now = new TimerEngine.Time(120001, 0, 2, TimeZone.getTimeZone("UTC"));
         receiver.restart();
         assertEquals(java.util.Collections.singletonList("MISSED"), results);
@@ -307,7 +353,7 @@ public class TimerEngineTest {
                     public void alert() { alerts.add("alert"); }
                 });
         receiver.add("notes", 0, 0, 5);
-        receiver.save(null, "maps", Timer.Kind.COUNTDOWN, 0, 0, 5, 0, "Trip", true, true);
+        receiver.save(null, TimerDraft.countdown("maps", 0, 0, 5).options("Trip", true), true);
         List<Timer> timers = receiver.timers();
         now = new TimerEngine.Time(105000, 14000, 2);
         receiver.fire("deleted", 105000);
@@ -325,10 +371,10 @@ public class TimerEngineTest {
         engine.add("music", 1, 0, 0);
         String id = engine.timers().get(0).id;
         engine.setOn(id, false);
-        assertTrue(engine.save(id, "mail", Timer.Kind.COUNTDOWN, 0, 0, 20, 0, "Inbox", true, false));
+        assertTrue(engine.save(id, TimerDraft.countdown("mail", 0, 0, 20).options("Inbox", true), false));
         assertTrue(engine.timers().get(0).on);
         now = new TimerEngine.Time(110000, 19000, 2);
-        assertTrue(engine.save(id, "mail", Timer.Kind.COUNTDOWN, 0, 0, 20, 0, "Inbox", true, false));
+        assertTrue(engine.save(id, TimerDraft.countdown("mail", 0, 0, 20).options("Inbox", true), false));
         Timer updated = engine.timers().get(0);
         assertEquals(2, engine.timers().size());
         assertEquals(id, updated.id);

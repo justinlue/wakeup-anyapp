@@ -14,12 +14,10 @@ import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.wakeupassistant.databinding.ActivityTimersBinding;
-import com.example.wakeupassistant.databinding.RowCountdownBinding;
+import com.example.wakeupassistant.databinding.RowTimerBinding;
 
-import java.text.DateFormatSymbols;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Calendar;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
@@ -89,13 +87,10 @@ public final class TimersActivity extends AppCompatActivity {
         if (timer.kind == Timer.Kind.ONE_TIME) return getString(R.string.once_summary, time);
 
         List<String> days = new ArrayList<>();
-        String[] names = DateFormatSymbols.getInstance().getShortWeekdays();
-        int first = Calendar.getInstance().getFirstDayOfWeek() - 1;
-        for (int i = 0; i < 7; i++) {
-            int day = (first + i) % 7;
-            if ((timer.days & (1 << day)) != 0) days.add(names[day + 1]);
+        for (Weekday day : Weekday.localOrder()) {
+            if ((timer.days & day.bit) != 0) days.add(day.shortName);
         }
-        return getString(R.string.repeat_summary, time, TextUtils.join(", ", days));
+        return getString(R.string.repeat_summary, time, TextUtils.join(getString(R.string.weekday_separator), days));
     }
 
     private String nextFire(long millis) {
@@ -116,9 +111,9 @@ public final class TimersActivity extends AppCompatActivity {
         @Override public long getItemId(int position) { return position; }
 
         @Override public View getView(int position, View recycled, ViewGroup parent) {
-            RowCountdownBinding row = recycled == null
-                    ? RowCountdownBinding.inflate(getLayoutInflater(), parent, false)
-                    : RowCountdownBinding.bind(recycled);
+            RowTimerBinding row = recycled == null
+                    ? RowTimerBinding.inflate(getLayoutInflater(), parent, false)
+                    : RowTimerBinding.bind(recycled);
             Timer timer = getItem(position);
             String name = appName(timer.packageName);
             row.name.setText(name);
@@ -137,7 +132,7 @@ public final class TimersActivity extends AppCompatActivity {
             });
             row.edit.setContentDescription(getString(R.string.edit_for, name));
             row.edit.setOnClickListener(v -> startActivity(new Intent(TimersActivity.this,
-                    CountdownActivity.class).putExtra("id", timer.id)
+                    EditTimerActivity.class).putExtra("id", timer.id)
                     .putExtra("name", name).putExtra("package", timer.packageName)));
             row.summary.setText(summary(timer));
             row.status.setText(timer.on ? nextFire(timer.endMillis) : getString(R.string.off));

@@ -105,8 +105,18 @@ public final class TimerEngine {
         alarm.schedule(packageName, clock.now().wallMillis + 10000);
     }
 
-    public void fireTest(String packageName) {
-        record(new Event(Event.Kind.TEST_FIRED, packageName, clock.now().wallMillis));
+    private boolean missed(String packageName, Time now, long late) {
+        if (late <= GRACE_MILLIS) return false;
+        record(new Event(Event.Kind.MISSED, packageName, now.wallMillis, late));
+        notifications.show(packageName, Result.MISSED);
+        return true;
+    }
+
+    public void fireTest(String packageName, long scheduledMillis) {
+        Time now = clock.now();
+        long late = now.wallMillis - scheduledMillis;
+        if (missed(packageName, now, late)) return;
+        record(new Event(Event.Kind.TEST_FIRED, packageName, now.wallMillis, late));
         scheduledWake(packageName);
     }
 
@@ -180,6 +190,15 @@ public final class TimerEngine {
                     now.wallMillis + remaining, now.elapsedMillis + remaining, now.boot, true, timer.offsetMillis);
         } else {
             long end = ClockSchedule.localOccurrence(timer, now.zone);
+            if (end > now.wallMillis) {
+                // A rollback can make an earlier local date eligible again.
+                long candidate = ClockSchedule.next(now.wallMillis, now.zone,
+                        timer.hour, timer.minute, timer.days);
+                long local = candidate + now.zone.getOffset(candidate);
+                if (ClockSchedule.chosenLocalTime(timer, local) > timer.handledThroughLocal) {
+                    end = candidate;
+                }
+            }
             timer = timer.withState(end, 0, -1, true, now.zone.getOffset(end));
         }
         long late = now.wallMillis - timer.endMillis;
@@ -198,14 +217,13 @@ public final class TimerEngine {
         long end = repeat ? ClockSchedule.next(now.wallMillis, now.zone,
                 timer.hour, timer.minute, timer.days) : timer.endMillis;
         Timer next = timer.withState(end, timer.endElapsedMillis, timer.boot, repeat,
-                repeat ? now.zone.getOffset(end) : timer.offsetMillis);
+                repeat ? now.zone.getOffset(end) : timer.offsetMillis,
+                repeat ? now.wallMillis + now.zone.getOffset(now.wallMillis) : Long.MIN_VALUE);
         timers.set(i, next);
         storage.save(timers);
         if (repeat) restoreAlarm(next, now);
         else alarms.cancel(timer.id);
-        if (late > GRACE_MILLIS) {
-            record(new Event(Event.Kind.MISSED, timer.packageName, now.wallMillis, late));
-            notifications.show(timer.packageName, Result.MISSED);
+        if (missed(timer.packageName, now, late)) {
             if (!repeat) return;
             // The oldest occurrence was missed, but a later one may still be due.
             long recent = ClockSchedule.next(now.wallMillis - GRACE_MILLIS - 1, now.zone,
@@ -264,29 +282,21 @@ public final class TimerEngine {
     }
 
     public void add(String packageName, int hours, int minutes, int seconds) {
-        save(null, packageName, Timer.Kind.COUNTDOWN, hours, minutes, seconds, 0, "", false, true);
+        save(null, TimerDraft.countdown(packageName, hours, minutes, seconds), true);
     }
 
     public void addOneTime(String packageName, int hour, int minute) {
-        save(null, packageName, Timer.Kind.ONE_TIME, hour, minute, 0, 0, "", false, true);
+        save(null, TimerDraft.oneTime(packageName, hour, minute), true);
     }
 
     public void addRepeating(String packageName, int hour, int minute, int days) {
-        save(null, packageName, Timer.Kind.REPEATING, hour, minute, 0, days, "", false, true);
+        save(null, TimerDraft.repeating(packageName, hour, minute, days), true);
     }
 
     // A null id creates a Timer. Replacing a row retains its creation order.
-    public boolean save(String id, String packageName, Timer.Kind kind, int hours, int minutes,
-                        int seconds, int days, String label, boolean alert, boolean allowConflict) {
+    public boolean save(String id, TimerDraft draft, boolean allowConflict) {
         Time now = clock.now();
-        if (kind == Timer.Kind.REPEATING && (days < 1 || days > 127)) {
-            throw new IllegalArgumentException("Choose at least one day");
-        }
-        boolean countdown = kind == Timer.Kind.COUNTDOWN;
-        long duration = countdown ? durationMillis(hours, minutes, seconds) : 0;
-        Timer timer = new Timer(id == null ? UUID.randomUUID().toString() : id, packageName,
-                duration, 0, 0, -1, false, kind, countdown ? 0 : hours, countdown ? 0 : minutes,
-                kind == Timer.Kind.REPEATING ? days : 0, label.trim(), alert, Integer.MIN_VALUE);
+        Timer timer = draft.build(id == null ? UUID.randomUUID().toString() : id);
         List<Timer> timers = timers();
         int index = id == null ? timers.size() : indexOf(timers, id);
         Timer enabled = enable(timer, now);
@@ -331,7 +341,7 @@ public final class TimerEngine {
                     now.elapsedMillis + timer.durationMillis, now.boot, true, timer.offsetMillis);
         }
         long end = ClockSchedule.next(now.wallMillis, now.zone, timer.hour, timer.minute, timer.days);
-        return timer.withState(end, 0, -1, true, now.zone.getOffset(end));
+        return timer.withState(end, 0, -1, true, now.zone.getOffset(end), Long.MIN_VALUE);
     }
 
     private void schedule(List<Timer> timers, int index, Timer timer, Time now) {

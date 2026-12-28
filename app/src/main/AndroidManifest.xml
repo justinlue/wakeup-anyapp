@@ -34,7 +34,7 @@
         </receiver>
         <receiver android:name=".TestWakeReceiver" android:exported="false" />
         <receiver android:name=".CountdownReceiver" android:exported="false" />
-        <activity android:name=".CountdownActivity" android:exported="false"
+        <activity android:name=".EditTimerActivity" android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <activity android:name=".AppPickerActivity" android:exported="false"
             android:windowSoftInputMode="adjustResize" />

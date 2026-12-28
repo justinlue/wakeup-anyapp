@@ -9,11 +9,11 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.List;
 
-final class CountdownStorage implements TimerEngine.Storage {
+final class TimerStorage implements TimerEngine.Storage {
     private static final String KEY = "countdowns";
     private final SharedPreferences preferences;
 
-    CountdownStorage(SharedPreferences preferences) {
+    TimerStorage(SharedPreferences preferences) {
         this.preferences = preferences;
     }
 
@@ -29,7 +29,8 @@ final class CountdownStorage implements TimerEngine.Storage {
                         Timer.Kind.valueOf(row.optString("kind", Timer.Kind.COUNTDOWN.name())),
                         row.optInt("hour"), row.optInt("minute"), row.optInt("days"),
                         row.optString("label", ""), row.optBoolean("alert", false),
-                        row.optInt("offset", Integer.MIN_VALUE)));
+                        row.optInt("offset", Integer.MIN_VALUE),
+                        row.optLong("handledThroughLocal", Long.MIN_VALUE)));
             }
             return timers;
         } catch (JSONException e) {
@@ -44,6 +45,7 @@ final class CountdownStorage implements TimerEngine.Storage {
                 rows.put(new JSONObject().put("id", timer.id).put("package", timer.packageName)
                         .put("duration", timer.durationMillis).put("end", timer.endMillis)
                         .put("elapsedEnd", timer.endElapsedMillis).put("boot", timer.boot)
+                        .put("handledThroughLocal", timer.handledThroughLocal)
                         .put("offset", timer.offsetMillis).put("on", timer.on).put("kind", timer.kind.name())
                         .put("label", timer.label).put("alert", timer.alert)
                         .put("hour", timer.hour).put("minute", timer.minute).put("days", timer.days));

@@ -16,20 +16,17 @@ import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.app.AlertDialog;
 
-import com.example.wakeupassistant.databinding.ActivityCountdownBinding;
+import com.example.wakeupassistant.databinding.ActivityEditTimerBinding;
 
-import java.text.DateFormatSymbols;
-import java.util.Calendar;
-
-public final class CountdownActivity extends AppCompatActivity {
-    private ActivityCountdownBinding binding;
+public final class EditTimerActivity extends AppCompatActivity {
+    private ActivityEditTimerBinding binding;
     private String target;
     private String name;
     private static final int SELECT_APP = 1;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        binding = ActivityCountdownBinding.inflate(getLayoutInflater());
+        binding = ActivityEditTimerBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
         target = state == null ? getIntent().getStringExtra("package") : state.getString("package");
         name = state == null ? getIntent().getStringExtra("name") : state.getString("name");
@@ -58,17 +55,14 @@ public final class CountdownActivity extends AppCompatActivity {
                 break;
             }
         }
-        String[] names = DateFormatSymbols.getInstance().getWeekdays();
-        int first = Calendar.getInstance().getFirstDayOfWeek() - 1;
-        for (int i = 0; i < 7; i++) {
-            int day = (first + i) % 7;
+        for (Weekday day : Weekday.localOrder()) {
             CheckBox box = new CheckBox(this);
-            box.setText(names[day + 1]);
-            box.setTag(1 << day);
-            box.setChecked((selected & (1 << day)) != 0);
+            box.setText(day.name);
+            box.setTag(day.bit);
+            box.setChecked((selected & day.bit) != 0);
             binding.days.addView(box);
         }
-        binding.kind.setOnCheckedChangeListener((group, id) -> showFields(id));
+        binding.kind.setOnCheckedChangeListener((group, checkedId) -> showFields(checkedId));
         showFields(binding.kind.getCheckedRadioButtonId());
         binding.save.setOnClickListener(v -> save(false));
     }
@@ -117,22 +111,22 @@ public final class CountdownActivity extends AppCompatActivity {
             int hours = countdown ? number(binding.hours) : binding.time.getCurrentHour();
             int minutes = countdown ? number(binding.minutes) : binding.time.getCurrentMinute();
             int seconds = countdown ? number(binding.seconds) : 0;
-            if (countdown) TimerEngine.durationMillis(hours, minutes, seconds);
             if (binding.repeating.isChecked() && selectedDays() == 0) {
                 binding.message.setText(R.string.choose_days);
                 return;
             }
+            TimerDraft draft = countdown ? TimerDraft.countdown(target, hours, minutes, seconds)
+                    : binding.repeating.isChecked()
+                    ? TimerDraft.repeating(target, hours, minutes, selectedDays())
+                    : TimerDraft.oneTime(target, hours, minutes);
+            draft.options(binding.label.getText().toString(), binding.alert.isChecked());
             if (Build.VERSION.SDK_INT >= 31 && Build.VERSION.SDK_INT <= 32
                     && !getSystemService(AlarmManager.class).canScheduleExactAlarms()) {
                 grant(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, R.string.need_alarms);
                 return;
             }
             TimerEngine engine = new AndroidTimers(this).engine;
-            Timer.Kind kind = countdown ? Timer.Kind.COUNTDOWN
-                    : binding.repeating.isChecked() ? Timer.Kind.REPEATING : Timer.Kind.ONE_TIME;
-            if (!engine.save(getIntent().getStringExtra("id"), target, kind, hours, minutes,
-                    seconds, selectedDays(), binding.label.getText().toString(),
-                    binding.alert.isChecked(), allowConflict)) {
+            if (!engine.save(getIntent().getStringExtra("id"), draft, allowConflict)) {
                 new AlertDialog.Builder(this).setMessage(R.string.conflict_warning)
                         .setNegativeButton(android.R.string.cancel, null)
                         .setPositiveButton(R.string.save_anyway, (dialog, which) -> save(true))

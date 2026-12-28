@@ -18,15 +18,16 @@ public final class TestWakeReceiver extends BroadcastReceiver {
                 new Intent(context, TimersActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP), flags);
         Intent test = new Intent(context, TestWakeReceiver.class)
                 .setData(Uri.fromParts("test", UUID.randomUUID().toString(), null))
-                .putExtra("target", target);
+                .putExtra("target", target)
+                .putExtra("scheduled", atMillis);
         alarms.setAlarmClock(new AlarmManager.AlarmClockInfo(atMillis, show),
                 PendingIntent.getBroadcast(context, 0, test, flags | PendingIntent.FLAG_ONE_SHOT));
     }
 
     @Override public void onReceive(Context context, Intent intent) {
         String target = intent.getStringExtra("target");
-        if (target == null) return;
-        new AndroidTimers(context).engine.fireTest(target);
+        if (target == null || !intent.hasExtra("scheduled")) return;
+        new AndroidTimers(context).engine.fireTest(target, intent.getLongExtra("scheduled", 0));
         if (WakeQueue.awaitingScreen()) WakeQueue.hold(goAsync());
     }
 }

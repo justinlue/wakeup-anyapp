@@ -18,22 +18,13 @@ public final class Timer {
     public final boolean alert;
     // Offset at the scheduled instant preserves the intended calendar date across travel.
     public final int offsetMillis;
-
-    public Timer(String id, String packageName, long durationMillis, long endMillis,
-                 long endElapsedMillis, int boot, boolean on) {
-        this(id, packageName, durationMillis, endMillis, endElapsedMillis, boot, on,
-                Kind.COUNTDOWN, 0, 0, 0);
-    }
-
-    public Timer(String id, String packageName, long durationMillis, long endMillis,
-                 long endElapsedMillis, int boot, boolean on, Kind kind, int hour, int minute, int days) {
-        this(id, packageName, durationMillis, endMillis, endElapsedMillis, boot, on,
-                kind, hour, minute, days, "", false, Integer.MIN_VALUE);
-    }
+    // Wall time plus UTC offset, so the same local occurrence stays handled after travel.
+    final long handledThroughLocal;
 
     public Timer(String id, String packageName, long durationMillis, long endMillis,
                  long endElapsedMillis, int boot, boolean on, Kind kind, int hour, int minute,
-                 int days, String label, boolean alert, int offsetMillis) {
+                 int days, String label, boolean alert, int offsetMillis, long handledThroughLocal) {
+        this.handledThroughLocal = handledThroughLocal;
         this.offsetMillis = offsetMillis;
         this.label = label;
         this.alert = alert;
@@ -51,7 +42,12 @@ public final class Timer {
     }
 
     Timer withState(long end, long elapsedEnd, int boot, boolean on, int offsetMillis) {
+        return withState(end, elapsedEnd, boot, on, offsetMillis, handledThroughLocal);
+    }
+
+    Timer withState(long end, long elapsedEnd, int boot, boolean on, int offsetMillis,
+                    long handledThroughLocal) {
         return new Timer(id, packageName, durationMillis, end, elapsedEnd, boot, on,
-                kind, hour, minute, days, label, alert, offsetMillis);
+                kind, hour, minute, days, label, alert, offsetMillis, handledThroughLocal);
     }
 }

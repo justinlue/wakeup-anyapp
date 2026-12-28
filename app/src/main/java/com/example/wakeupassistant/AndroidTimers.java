@@ -12,7 +12,7 @@ final class AndroidTimers {
 
     AndroidTimers(Context context) {
         preferences = context.getSharedPreferences("timers", Context.MODE_PRIVATE);
-        engine = new TimerEngine(() -> now(context), new CountdownStorage(preferences),
+        engine = new TimerEngine(() -> now(context), new TimerStorage(preferences),
                 new AndroidAlarms(context),
                 new WakeQueue(context), new AndroidEventLog(context), new WakeNotifications(context));
     }

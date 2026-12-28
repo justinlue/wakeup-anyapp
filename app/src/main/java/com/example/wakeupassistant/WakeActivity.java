@@ -6,10 +6,9 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.SystemClock;
-import android.view.Gravity;
 import android.view.WindowManager;
-import android.widget.TextView;
+
+import com.example.wakeupassistant.databinding.ActivityWakeBinding;
 
 import static com.example.wakeupassistant.TimerEngine.Result;
 
@@ -17,7 +16,7 @@ public final class WakeActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private KeyguardManager keyguard;
     private WakeQueue.Batch batch;
-    private long deadline;
+    private boolean visible;
     private boolean resumed;
 
     @Override protected void onCreate(Bundle state) {
@@ -36,20 +35,18 @@ public final class WakeActivity extends Activity {
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
                     | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
         }
-        TextView prompt = new TextView(this);
-        prompt.setGravity(Gravity.CENTER);
-        prompt.setText(R.string.unlock_to_wake);
-        setContentView(prompt);
+        ActivityWakeBinding binding = ActivityWakeBinding.inflate(getLayoutInflater());
+        setContentView(binding.getRoot());
         // A startActivity return alone does not mean our window appeared.
-        prompt.getViewTreeObserver().addOnDrawListener(() -> {
-            if (deadline == 0 && resumed) handler.post(this::appeared);
+        binding.getRoot().getViewTreeObserver().addOnDrawListener(() -> {
+            if (!visible && resumed) handler.post(this::appeared);
         });
     }
 
     @Override protected void onResume() {
         super.onResume();
         resumed = true;
-        if (deadline != 0) checkUnlock();
+        if (visible) checkUnlock();
     }
 
     @Override protected void onPause() {
@@ -58,13 +55,14 @@ public final class WakeActivity extends Activity {
     }
 
     private void appeared() {
-        if (isFinishing() || isDestroyed() || deadline != 0 || !resumed) return;
+        if (isFinishing() || isDestroyed() || visible || !resumed) return;
         if (WakeQueue.find(getIntent().getStringExtra("batch")) == null) {
             finish();
             return;
         }
-        deadline = batch.appeared();
-        if (locked() && SystemClock.elapsedRealtime() < deadline) {
+        visible = true;
+        batch.appeared();
+        if (locked() && batch.remainingMillis() > 0) {
             if (Build.VERSION.SDK_INT >= 26) {
                 keyguard.requestDismissKeyguard(this, new KeyguardManager.KeyguardDismissCallback() {
                     @Override public void onDismissError() { blocked(); }
@@ -88,10 +86,12 @@ public final class WakeActivity extends Activity {
     private void checkUnlock() {
         if (isFinishing() || isDestroyed()) return;
         handler.removeCallbacksAndMessages(null);
-        long remaining = deadline - SystemClock.elapsedRealtime();
+        long remaining = batch.remainingMillis();
         if (remaining <= 0) {
-            batch.fail(Result.UNLOCK_TIMED_OUT);
-        } else if (resumed && !locked()) {
+            finish();
+            return;
+        }
+        if (resumed && !locked()) {
             batch.unlocked(this);
         } else {
             handler.postDelayed(this::checkUnlock, Math.min(250, remaining));

@@ -73,6 +73,11 @@ Run the Timer engine JUnit tests from the same directory with
   before the Target App appears. Repeat with a real Countdown and leave the
   phone locked. After 60 seconds the Wake screen should close, the display
   should be free to sleep and a notification should remain.
+- Schedule two different apps 59 seconds apart. Leave the phone locked
+  until 70 seconds after the first Fire. Only the first Wake should time
+  out. Unlock and check that only the second app comes forward. Repeat
+  without unlocking and check the second timeout occurs a minute after
+  its own Fire.
 - Turn off **Display over other apps** and repeat **Test in 10s**. Expect
   only a notification. Tap it, unlock if prompted and check the Target App
   appears and the notification clears. Restore the permission.
@@ -112,6 +117,9 @@ Run the Timer engine JUnit tests from the same directory with
   the time zone and adjust the clock. Check the clock Timers keep their
   local times and the Countdown keeps its real remaining duration. Restore
   automatic time and zone settings after testing.
+- At 08:00 UTC, set a One-time and a daily Timer for 07:30. Switch to
+  UTC−02:00. Check that both show 07:30 today. After they Fire, roll
+  the clock back to 06:00. The daily Timer should still show tomorrow.
 - Force-stop the app across a scheduled occurrence. Reopen it over a minute
   late and check the missed notification and the next selected repeat day.
   Reopen again to check for duplicates. Update the app in place with a future

@@ -143,7 +143,7 @@ public final class AppPickerActivity extends AppCompatActivity {
             row.wake.setOnClickListener(v -> wake(app));
             row.countdown.setContentDescription(getString(R.string.timer_for, app.name));
             row.countdown.setOnClickListener(v -> {
-                startActivity(new Intent(AppPickerActivity.this, CountdownActivity.class)
+                startActivity(new Intent(AppPickerActivity.this, EditTimerActivity.class)
                         .putExtra("name", app.name).putExtra("package", app.packageName));
                 finish();
             });
