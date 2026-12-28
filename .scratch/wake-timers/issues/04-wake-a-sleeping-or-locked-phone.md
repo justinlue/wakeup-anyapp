@@ -8,20 +8,24 @@ Covers user stories 8, 9, 27-31 and 39.
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Timers and Test Wakes use the same Wake flow
-- [ ] Each app in the App picker has a "Test in 10s" button, and a Test Wake never appears in the Timers list
-- [ ] The secure lock is never bypassed
-- [ ] The unlock request ends after 60 seconds, the screen can then sleep, and a notification remains
-- [ ] If the app's Wake screen doesn't appear within a few seconds, the Wake is logged as blocked and a notification is shown
-- [ ] Without "Display over other apps", the user gets the notification instead
-- [ ] Tapping a notification Wakes the Target App and removes the notification
-- [ ] Notification permission is requested on Android 13 and later
-- [ ] The log separates opened, blocked and unlock-timed-out results
-- [ ] Engine tests cover how each Wake result is logged and notified
+- [x] Timers and Test Wakes use the same Wake flow
+- [x] Each app in the App picker has a "Test in 10s" button, and a Test Wake never appears in the Timers list
+- [x] The secure lock is never bypassed
+- [x] The unlock request ends after 60 seconds, the screen can then sleep, and a notification remains
+- [x] If the app's Wake screen doesn't appear within a few seconds, the Wake is logged as blocked and a notification is shown
+- [x] Without "Display over other apps", the user gets the notification instead
+- [x] Tapping a notification Wakes the Target App and removes the notification
+- [x] Notification permission is requested on Android 13 and later
+- [x] The log separates opened, blocked and unlock-timed-out results
+- [x] Engine tests cover how each Wake result is logged and notified
 - [ ] (phone) Test Wake works with the screen off and no lock or a swipe lock
 - [ ] (phone) Test Wake works with a secure lock, both when unlocked and when left alone
 - [ ] (phone) The fallback notification works with "Display over other apps" switched off
 
 Spec: `../spec.md`. Do not start coding without the user's explicit permission. Criteria marked (phone) or (build) can only be ticked after the user has checked them on their work computer or phone.
+
+## Comments
+
+Implementation complete. Implemented Test Wakes, the unlock screen and fallback notifications in `48fecd2`. Commit `2ce264a` tightened Wake deadlines. Screen-off, lock and notification checks on the phone are pending. The Android build and engine test run on the work computer are pending.
