@@ -39,7 +39,10 @@ public final class TimerEngine {
 
     public enum Result { REQUESTED, FAILED, BLOCKED, UNLOCK_TIMED_OUT }
     public interface Completion { void complete(Result result); }
-    public interface Notifications { void show(String packageName, Result reason); }
+    public interface Notifications {
+        void show(String packageName, Result reason);
+        default void alert() {}
+    }
     public interface TestAlarm { void schedule(String packageName, long atMillis); }
     public interface Wake {
         boolean request(String packageName);
@@ -133,25 +136,48 @@ public final class TimerEngine {
     public void fire(String id, long occurrenceMillis) {
         Time now = clock.now();
         List<Timer> timers = timers();
-        for (int i = 0; i < timers.size(); i++) {
-            Timer timer = timers.get(i);
-            if (timer.on && timer.id.equals(id) && timer.endMillis == occurrenceMillis) {
-                boolean repeat = timer.kind == Timer.Kind.REPEATING;
-                long end = repeat ? ClockSchedule.next(Math.max(now.wallMillis, timer.endMillis),
-                        now.zone, timer.hour, timer.minute, timer.days) : timer.endMillis;
-                if (repeat) alarms.schedule(id, end);
-                timers.set(i, new Timer(id, timer.packageName, timer.durationMillis, end,
-                        timer.endElapsedMillis, timer.boot, repeat, timer.kind,
-                        timer.hour, timer.minute, timer.days));
-                storage.save(timers);
-                long late = now.boot >= 0 && now.boot == timer.boot
-                        ? now.elapsedMillis - timer.endElapsedMillis
-                        : now.wallMillis - timer.endMillis;
-                record(new Event(Event.Kind.FIRED, timer.packageName, now.wallMillis,
-                        Math.max(0, late)));
-                scheduledWake(timer.packageName);
+        for (Timer delivered : timers) {
+            if (delivered.on && delivered.id.equals(id) && delivered.endMillis == occurrenceMillis) {
+                // The platform may deliver equal-time alarms in any order.
+                for (int i = 0; i < timers.size(); i++) {
+                    Timer timer = timers.get(i);
+                    if (timer.on && timer.endMillis == occurrenceMillis) {
+                        handleOccurrence(timers, i, now);
+                    }
+                }
                 return;
             }
+        }
+    }
+
+    private void handleOccurrence(List<Timer> timers, int i, Time now) {
+        Timer timer = timers.get(i);
+        boolean repeat = timer.kind == Timer.Kind.REPEATING;
+        long end = repeat ? following(timer, Math.max(now.wallMillis, timer.endMillis), now.zone)
+                : timer.endMillis;
+        if (repeat) alarms.schedule(timer.id, end);
+        timers.set(i, timer.withState(end, timer.endElapsedMillis, timer.boot, repeat));
+        storage.save(timers);
+        long late = now.boot >= 0 && now.boot == timer.boot
+                ? now.elapsedMillis - timer.endElapsedMillis
+                : now.wallMillis - timer.endMillis;
+        record(new Event(Event.Kind.FIRED, timer.packageName, now.wallMillis, Math.max(0, late)));
+        if (timer.alert) notifications.alert();
+        scheduledWake(timer.packageName);
+    }
+
+    public void setOn(String id, boolean on) {
+        List<Timer> timers = timers();
+        int index = indexOf(timers, id);
+        Timer timer = timers.get(index);
+        if (timer.on == on) return;
+        if (on) {
+            Time now = clock.now();
+            schedule(timers, index, enable(timer, now), now);
+        } else {
+            alarms.cancel(id);
+            timers.set(index, timer.withState(timer.endMillis, timer.endElapsedMillis, timer.boot, false));
+            storage.save(timers);
         }
     }
 
@@ -178,33 +204,80 @@ public final class TimerEngine {
     }
 
     public void add(String packageName, int hours, int minutes, int seconds) {
-        long duration = durationMillis(hours, minutes, seconds);
-        Time now = clock.now();
-        Timer timer = new Timer(UUID.randomUUID().toString(), packageName, duration,
-                now.wallMillis + duration, now.elapsedMillis + duration, now.boot, true);
-        saveNew(timer, now);
+        save(null, packageName, Timer.Kind.COUNTDOWN, hours, minutes, seconds, 0, "", false, true);
     }
 
     public void addOneTime(String packageName, int hour, int minute) {
-        addClockTimer(packageName, hour, minute, 0);
+        save(null, packageName, Timer.Kind.ONE_TIME, hour, minute, 0, 0, "", false, true);
     }
 
     public void addRepeating(String packageName, int hour, int minute, int days) {
-        if (days < 1 || days > 127) throw new IllegalArgumentException("Choose at least one day");
-        addClockTimer(packageName, hour, minute, days);
+        save(null, packageName, Timer.Kind.REPEATING, hour, minute, 0, days, "", false, true);
     }
 
-    private void addClockTimer(String packageName, int hour, int minute, int days) {
+    // A null id creates a Timer. Replacing a row retains its creation order.
+    public boolean save(String id, String packageName, Timer.Kind kind, int hours, int minutes,
+                        int seconds, int days, String label, boolean alert, boolean allowConflict) {
         Time now = clock.now();
-        long end = ClockSchedule.next(now.wallMillis, now.zone, hour, minute, days);
-        saveNew(new Timer(UUID.randomUUID().toString(), packageName, 0, end, 0, -1,
-                true, days == 0 ? Timer.Kind.ONE_TIME : Timer.Kind.REPEATING, hour, minute, days), now);
+        if (kind == Timer.Kind.REPEATING && (days < 1 || days > 127)) {
+            throw new IllegalArgumentException("Choose at least one day");
+        }
+        boolean countdown = kind == Timer.Kind.COUNTDOWN;
+        long duration = countdown ? durationMillis(hours, minutes, seconds) : 0;
+        Timer timer = new Timer(id == null ? UUID.randomUUID().toString() : id, packageName,
+                duration, 0, 0, -1, false, kind, countdown ? 0 : hours, countdown ? 0 : minutes,
+                kind == Timer.Kind.REPEATING ? days : 0, label.trim(), alert);
+        List<Timer> timers = timers();
+        int index = id == null ? timers.size() : indexOf(timers, id);
+        Timer enabled = enable(timer, now);
+        if (!allowConflict && conflicts(enabled, timers, now)) return false;
+        schedule(timers, index, enabled, now);
+        return true;
     }
 
-    private void saveNew(Timer timer, Time now) {
-        List<Timer> timers = timers();
-        timers.add(timer);
+    private static boolean conflicts(Timer candidate, List<Timer> timers, Time now) {
+        long limit = now.wallMillis + 7 * 86400000L;
+        java.util.Set<Long> times = new java.util.HashSet<>();
+        for (long at = candidate.endMillis; at <= limit; at = following(candidate, at, now.zone)) {
+            times.add(at);
+        }
+        for (Timer timer : timers) {
+            if (!timer.on || timer.id.equals(candidate.id)) continue;
+            long at = timer.endMillis;
+            if (at <= now.wallMillis) at = following(timer, now.wallMillis, now.zone);
+            for (; at <= limit; at = following(timer, at, now.zone)) {
+                if (times.contains(at)) return true;
+            }
+        }
+        return false;
+    }
+
+    private static long following(Timer timer, long after, TimeZone zone) {
+        return timer.kind == Timer.Kind.REPEATING
+                ? ClockSchedule.next(after, zone, timer.hour, timer.minute, timer.days)
+                : Long.MAX_VALUE;
+    }
+
+    private static int indexOf(List<Timer> timers, String id) {
+        for (int i = 0; i < timers.size(); i++) {
+            if (timers.get(i).id.equals(id)) return i;
+        }
+        throw new IllegalArgumentException("Unknown timer");
+    }
+
+    private static Timer enable(Timer timer, Time now) {
+        if (timer.kind == Timer.Kind.COUNTDOWN) {
+            return timer.withState(now.wallMillis + timer.durationMillis,
+                    now.elapsedMillis + timer.durationMillis, now.boot, true);
+        }
+        long end = ClockSchedule.next(now.wallMillis, now.zone, timer.hour, timer.minute, timer.days);
+        return timer.withState(end, 0, -1, true);
+    }
+
+    private void schedule(List<Timer> timers, int index, Timer timer, Time now) {
         alarms.schedule(timer.id, timer.endMillis);
+        if (index == timers.size()) timers.add(timer);
+        else timers.set(index, timer);
         storage.save(timers);
         record(new Event(Event.Kind.SET, timer.packageName, now.wallMillis));
     }

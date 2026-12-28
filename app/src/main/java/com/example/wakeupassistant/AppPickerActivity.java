@@ -126,6 +126,17 @@ public final class AppPickerActivity extends AppCompatActivity {
             TargetApp app = getItem(position);
             row.name.setText(app.name);
             row.icon.setImageDrawable(app.icon);
+            if (getIntent().getBooleanExtra("select", false)) {
+                row.testWake.setVisibility(View.GONE);
+                row.wake.setVisibility(View.GONE);
+                row.countdown.setText(R.string.choose_target);
+                row.countdown.setOnClickListener(v -> {
+                    setResult(RESULT_OK, new Intent().putExtra("name", app.name)
+                            .putExtra("package", app.packageName));
+                    finish();
+                });
+                return row.getRoot();
+            }
             row.testWake.setContentDescription(getString(R.string.test_wake_app, app.name));
             row.testWake.setOnClickListener(v -> testWake(app));
             row.wake.setContentDescription(getString(R.string.wake_app, app.name));

@@ -27,7 +27,8 @@ final class CountdownStorage implements TimerEngine.Storage {
                         row.getLong("duration"), row.getLong("end"), row.getLong("elapsedEnd"),
                         row.getInt("boot"), row.getBoolean("on"),
                         Timer.Kind.valueOf(row.optString("kind", Timer.Kind.COUNTDOWN.name())),
-                        row.optInt("hour"), row.optInt("minute"), row.optInt("days")));
+                        row.optInt("hour"), row.optInt("minute"), row.optInt("days"),
+                        row.optString("label", ""), row.optBoolean("alert", false)));
             }
             return timers;
         } catch (JSONException e) {
@@ -43,6 +44,7 @@ final class CountdownStorage implements TimerEngine.Storage {
                         .put("duration", timer.durationMillis).put("end", timer.endMillis)
                         .put("elapsedEnd", timer.endElapsedMillis).put("boot", timer.boot)
                         .put("on", timer.on).put("kind", timer.kind.name())
+                        .put("label", timer.label).put("alert", timer.alert)
                         .put("hour", timer.hour).put("minute", timer.minute).put("days", timer.days));
             }
         } catch (JSONException e) {

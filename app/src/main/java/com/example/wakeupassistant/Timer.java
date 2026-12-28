@@ -14,6 +14,8 @@ public final class Timer {
     public final long endElapsedMillis;
     public final int boot;
     public final boolean on;
+    public final String label;
+    public final boolean alert;
 
     public Timer(String id, String packageName, long durationMillis, long endMillis,
                  long endElapsedMillis, int boot, boolean on) {
@@ -23,6 +25,15 @@ public final class Timer {
 
     public Timer(String id, String packageName, long durationMillis, long endMillis,
                  long endElapsedMillis, int boot, boolean on, Kind kind, int hour, int minute, int days) {
+        this(id, packageName, durationMillis, endMillis, endElapsedMillis, boot, on,
+                kind, hour, minute, days, "", false);
+    }
+
+    public Timer(String id, String packageName, long durationMillis, long endMillis,
+                 long endElapsedMillis, int boot, boolean on, Kind kind, int hour, int minute,
+                 int days, String label, boolean alert) {
+        this.label = label;
+        this.alert = alert;
         this.days = days;
         this.kind = kind;
         this.hour = hour;
@@ -34,5 +45,10 @@ public final class Timer {
         this.endElapsedMillis = endElapsedMillis;
         this.boot = boot;
         this.on = on;
+    }
+
+    Timer withState(long end, long elapsedEnd, int boot, boolean on) {
+        return new Timer(id, packageName, durationMillis, end, elapsedEnd, boot, on,
+                kind, hour, minute, days, label, alert);
     }
 }

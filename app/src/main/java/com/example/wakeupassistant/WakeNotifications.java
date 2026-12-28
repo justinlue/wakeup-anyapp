@@ -8,7 +8,12 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.media.AudioAttributes;
+import android.media.AudioManager;
+import android.media.Ringtone;
+import android.media.RingtoneManager;
 import android.os.Build;
+import android.os.Vibrator;
 
 import java.util.UUID;
 
@@ -18,6 +23,28 @@ final class WakeNotifications implements TimerEngine.Notifications {
 
     WakeNotifications(Context context) {
         this.context = context;
+    }
+
+    @Override public void alert() {
+        AudioManager audio = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
+        int mode = audio.getRingerMode();
+        if (mode == AudioManager.RINGER_MODE_SILENT) return;
+        AudioAttributes notification = new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_NOTIFICATION).build();
+        try {
+            Vibrator vibrator = (Vibrator) context.getSystemService(Context.VIBRATOR_SERVICE);
+            if (vibrator != null && vibrator.hasVibrator()) vibrator.vibrate(300, notification);
+            if (mode != AudioManager.RINGER_MODE_NORMAL) return;
+            Ringtone tone = RingtoneManager.getRingtone(context,
+                    RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION));
+            if (tone != null) {
+                tone.setAudioAttributes(notification);
+                if (Build.VERSION.SDK_INT >= 28) tone.setLooping(false);
+                tone.play();
+            }
+        } catch (SecurityException | IllegalStateException unavailable) {
+            // A restricted or unavailable notification tone must not interrupt the Wake.
+        }
     }
 
     @Override public void show(String packageName, TimerEngine.Result reason) {

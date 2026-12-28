@@ -129,6 +129,95 @@ public class TimerEngineTest {
         assertEquals("app2", events.get(199).packageName);
     }
 
+    @Test public void switchingOffCancelsAndReusingRestartsTheWholeCountdown() {
+        engine.add("mail", 0, 0, 10);
+        String id = engine.timers().get(0).id;
+        engine.setOn(id, false);
+        assertFalse(engine.timers().get(0).on);
+        assertFalse(scheduled.containsKey(id));
+        now = new TimerEngine.Time(110000, 19000, 2);
+        engine.fire(id, 110000);
+        assertTrue(wakes.isEmpty());
+        engine.setOn(id, true);
+        assertEquals(Long.valueOf(120000), scheduled.get(id));
+        assertEquals(29000, engine.timers().get(0).endElapsedMillis);
+    }
+
+    @Test public void switchingOnAfterChosenTimeUsesTomorrowOrNextChosenDay() {
+        TimerEngine start = at(0, "UTC"); // Thursday
+        start.addOneTime("maps", 0, 1);
+        start.addRepeating("notes", 0, 1, 16);
+        for (Timer timer : start.timers()) {
+            start.setOn(timer.id, false);
+            at(120000, "UTC").setOn(timer.id, true);
+        }
+        assertEquals(86460000, start.timers().get(0).endMillis);
+        assertEquals(604860000, start.timers().get(1).endMillis);
+    }
+
+    @Test public void repeatedHourPlacesNextWeeksMatchOutsideSevenDays() {
+        // Nov 2 2024 at 12:00 EDT. Next Saturday at noon is 169 hours away.
+        TimerEngine saturday = at(1730563200000L, "America/New_York");
+        saturday.addRepeating("notes", 12, 0, 64);
+        assertTrue(saturday.save(null, "maps", Timer.Kind.REPEATING, 12, 0, 0, 64, "", false, false));
+    }
+
+    @Test public void warnsBeforeSavingWhenOnlyLaterRepeatsCoincide() {
+        TimerEngine start = at(0, "UTC"); // Thursday
+        start.addRepeating("notes", 7, 0, 16 | 1); // Thursday and Sunday
+        int fridaySunday = 32 | 1;
+        assertFalse(start.save(null, "maps", Timer.Kind.REPEATING, 7, 0, 0, fridaySunday, "", false, false));
+        assertEquals(1, scheduled.size());
+        assertEquals(1, start.timers().size());
+        assertTrue(start.save(null, "maps", Timer.Kind.REPEATING, 7, 0, 0, fridaySunday, "", false, true));
+        start.setOn(start.timers().get(0).id, false);
+        String id = start.timers().get(1).id;
+        assertTrue(start.save(id, "maps", Timer.Kind.REPEATING, 7, 0, 0, fridaySunday, "", false, false));
+    }
+
+    @Test public void newestAlarmArrivingFirstStillWakesInCreationOrderAndAlertsOnlyOnce() {
+        List<String> alerts = new ArrayList<>();
+        TimerEngine receiver = new TimerEngine(clock, storage, alarms, wakes::add, log,
+                new TimerEngine.Notifications() {
+                    public void show(String target, TimerEngine.Result reason) {}
+                    public void alert() { alerts.add("alert"); }
+                });
+        receiver.add("notes", 0, 0, 5);
+        receiver.save(null, "maps", Timer.Kind.COUNTDOWN, 0, 0, 5, 0, "Trip", true, true);
+        List<Timer> timers = receiver.timers();
+        now = new TimerEngine.Time(105000, 14000, 2);
+        receiver.fire("deleted", 105000);
+        assertTrue(wakes.isEmpty());
+        receiver.fire(timers.get(1).id, 105000);
+        receiver.fire(timers.get(0).id, 105000);
+        assertEquals(java.util.Arrays.asList("notes", "maps"), wakes);
+        assertEquals(1, alerts.size());
+        assertTrue(receiver.timers().get(1).alert);
+        assertEquals("Trip", receiver.timers().get(1).label);
+    }
+
+    @Test public void editingRestartsCountdownAndKeepsCreationOrderAndId() {
+        engine.addOneTime("notes", 7, 45);
+        engine.add("music", 1, 0, 0);
+        String id = engine.timers().get(0).id;
+        engine.setOn(id, false);
+        assertTrue(engine.save(id, "mail", Timer.Kind.COUNTDOWN, 0, 0, 20, 0, "Inbox", true, false));
+        assertTrue(engine.timers().get(0).on);
+        now = new TimerEngine.Time(110000, 19000, 2);
+        assertTrue(engine.save(id, "mail", Timer.Kind.COUNTDOWN, 0, 0, 20, 0, "Inbox", true, false));
+        Timer updated = engine.timers().get(0);
+        assertEquals(2, engine.timers().size());
+        assertEquals(id, updated.id);
+        assertEquals("mail", updated.packageName);
+        assertEquals("Inbox", updated.label);
+        assertTrue(updated.alert);
+        assertTrue(updated.on);
+        assertEquals(39000, updated.endElapsedMillis);
+        assertEquals(Long.valueOf(130000), scheduled.get(id));
+        engine.fire(id, 120000);
+        assertTrue(wakes.isEmpty());
+    }
+
     @Test public void savesMinimumCountdownAndSchedulesItsFireTime() {
         engine.add("maps", 0, 0, 5);
         Timer timer = engine.timers().get(0);

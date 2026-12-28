@@ -9,6 +9,7 @@ import android.text.format.DateFormat;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.BaseAdapter;
+import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
@@ -120,6 +121,23 @@ public final class TimersActivity extends AppCompatActivity {
             Timer timer = getItem(position);
             String name = appName(timer.packageName);
             row.name.setText(name);
+            row.label.setText(timer.label);
+            row.label.setVisibility(timer.label.isEmpty() ? View.GONE : View.VISIBLE);
+            row.toggle.setContentDescription(getString(R.string.toggle_timer, name));
+            row.toggle.setOnCheckedChangeListener(null);
+            row.toggle.setChecked(timer.on);
+            row.toggle.setOnCheckedChangeListener((button, checked) -> {
+                try {
+                    timers.engine.setOn(timer.id, checked);
+                } catch (SecurityException denied) {
+                    button.setChecked(timer.on);
+                    Toast.makeText(TimersActivity.this, R.string.switch_denied, Toast.LENGTH_LONG).show();
+                }
+            });
+            row.edit.setContentDescription(getString(R.string.edit_for, name));
+            row.edit.setOnClickListener(v -> startActivity(new Intent(TimersActivity.this,
+                    CountdownActivity.class).putExtra("id", timer.id)
+                    .putExtra("name", name).putExtra("package", timer.packageName)));
             row.summary.setText(summary(timer));
             row.status.setText(timer.on ? nextFire(timer.endMillis) : getString(R.string.off));
             row.delete.setContentDescription(getString(R.string.delete_timer, name));

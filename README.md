@@ -28,6 +28,24 @@ Run the Timer engine JUnit tests from the same directory with
 - Repeat in light and dark mode. Check that the search field and buttons stay
   clear of the system bars and keyboard.
 
+### Managing Timers
+
+- Label a Countdown and switch it off. Wait past its end, then switch it
+  back on. Verify that the full duration starts again. Edit it halfway
+  through, change the app and save. Check for a full restart in the same row.
+- Edit an off Timer into a Repeating timer. Select weekdays, rotate the
+  phone and verify that the selections survive. Save and check it is on.
+  Switch it and a One-time timer off and back on after their chosen time.
+  Check that each shows the next valid date.
+- Check that a new Timer is silent. Enable **Vibrate and sound** and
+  confirm one vibration and one notification sound when it Fires. Repeat
+  in vibrate mode and then silent mode. Expect only vibration, then neither.
+- Set two One-time timers for different apps at the same minute. Cancel
+  the warning and check nothing was added. Retry and choose **Save anyway**.
+  Check the Event Log and the foreground app, both unlocked and after
+  unlocking. The older Timer should Wake first and the newer app stay in
+  front, even after editing the older Timer.
+
 ### Clock times and weekdays
 
 - Choose **Add timer** for a Target App. Set a **One-time timer** for two

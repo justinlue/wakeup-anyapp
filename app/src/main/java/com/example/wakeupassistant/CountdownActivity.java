@@ -14,6 +14,7 @@ import android.widget.EditText;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.app.AlertDialog;
 
 import com.example.wakeupassistant.databinding.ActivityCountdownBinding;
 
@@ -22,14 +23,41 @@ import java.util.Calendar;
 
 public final class CountdownActivity extends AppCompatActivity {
     private ActivityCountdownBinding binding;
+    private String target;
+    private String name;
+    private static final int SELECT_APP = 1;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         binding = ActivityCountdownBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
-        binding.title.setText(getString(R.string.timer_for, getIntent().getStringExtra("name")));
+        target = state == null ? getIntent().getStringExtra("package") : state.getString("package");
+        name = state == null ? getIntent().getStringExtra("name") : state.getString("name");
+        binding.title.setText(getString(R.string.timer_for, name));
+        binding.changeTarget.setOnClickListener(v -> startActivityForResult(
+                new Intent(this, AppPickerActivity.class).putExtra("select", true), SELECT_APP));
         binding.time.setIs24HourView(DateFormat.is24HourFormat(this));
         int selected = state == null ? 0 : state.getInt("days");
+        String id = getIntent().getStringExtra("id");
+        if (state == null && id != null) {
+            for (Timer timer : new AndroidTimers(this).engine.timers()) {
+                if (!timer.id.equals(id)) continue;
+                binding.label.setText(timer.label);
+                binding.alert.setChecked(timer.alert);
+                if (timer.kind == Timer.Kind.COUNTDOWN) {
+                    long seconds = timer.durationMillis / 1000;
+                    binding.hours.setText(String.valueOf(seconds / 3600));
+                    binding.minutes.setText(String.valueOf(seconds / 60 % 60));
+                    binding.seconds.setText(String.valueOf(seconds % 60));
+                } else {
+                    binding.kind.check(timer.kind == Timer.Kind.ONE_TIME ? R.id.one_time : R.id.repeating);
+                    binding.time.setCurrentHour(timer.hour);
+                    binding.time.setCurrentMinute(timer.minute);
+                    selected = timer.days;
+                }
+                break;
+            }
+        }
         String[] names = DateFormatSymbols.getInstance().getWeekdays();
         int first = Calendar.getInstance().getFirstDayOfWeek() - 1;
         for (int i = 0; i < 7; i++) {
@@ -42,7 +70,16 @@ public final class CountdownActivity extends AppCompatActivity {
         }
         binding.kind.setOnCheckedChangeListener((group, id) -> showFields(id));
         showFields(binding.kind.getCheckedRadioButtonId());
-        binding.save.setOnClickListener(v -> save());
+        binding.save.setOnClickListener(v -> save(false));
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == SELECT_APP && resultCode == RESULT_OK && data != null) {
+            target = data.getStringExtra("package");
+            name = data.getStringExtra("name");
+            binding.title.setText(getString(R.string.timer_for, name));
+        }
     }
 
     private void showFields(int id) {
@@ -63,6 +100,8 @@ public final class CountdownActivity extends AppCompatActivity {
 
     @Override protected void onSaveInstanceState(Bundle state) {
         state.putInt("days", selectedDays());
+        state.putString("name", name);
+        state.putString("package", target);
         super.onSaveInstanceState(state);
     }
 
@@ -71,7 +110,7 @@ public final class CountdownActivity extends AppCompatActivity {
         return text.isEmpty() ? 0 : Integer.parseInt(text);
     }
 
-    private void save() {
+    private void save(boolean allowConflict) {
         try {
             binding.time.clearFocus();
             boolean countdown = binding.countdown.isChecked();
@@ -89,13 +128,16 @@ public final class CountdownActivity extends AppCompatActivity {
                 return;
             }
             TimerEngine engine = new AndroidTimers(this).engine;
-            String target = getIntent().getStringExtra("package");
-            if (countdown) {
-                engine.add(target, hours, minutes, seconds);
-            } else if (binding.repeating.isChecked()) {
-                engine.addRepeating(target, hours, minutes, selectedDays());
-            } else {
-                engine.addOneTime(target, hours, minutes);
+            Timer.Kind kind = countdown ? Timer.Kind.COUNTDOWN
+                    : binding.repeating.isChecked() ? Timer.Kind.REPEATING : Timer.Kind.ONE_TIME;
+            if (!engine.save(getIntent().getStringExtra("id"), target, kind, hours, minutes,
+                    seconds, selectedDays(), binding.label.getText().toString(),
+                    binding.alert.isChecked(), allowConflict)) {
+                new AlertDialog.Builder(this).setMessage(R.string.conflict_warning)
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .setPositiveButton(R.string.save_anyway, (dialog, which) -> save(true))
+                        .show();
+                return;
             }
             finish();
         } catch (IllegalArgumentException invalid) {

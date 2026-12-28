@@ -15,6 +15,27 @@
             android:layout_height="wrap_content"
             android:textAppearance="?attr/textAppearanceHeadline5" />
 
+        <Button
+            android:id="@+id/change_target"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/change_target" />
+
+        <EditText
+            android:id="@+id/label"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="@string/timer_label"
+            android:minHeight="48dp"
+            android:inputType="textCapSentences" />
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/alert"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text="@string/timer_alert" />
+
         <RadioGroup
             android:id="@+id/kind"
             android:layout_width="match_parent"
