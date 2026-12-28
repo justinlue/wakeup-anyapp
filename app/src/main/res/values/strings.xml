@@ -69,7 +69,7 @@
     <string name="exact_alarms">Exact alarms</string>
     <string name="alarm_steps">Allow Wakeup Assistant to set alarms and reminders so timers can fire on time.</string>
     <string name="notifications">Notifications</string>
-    <string name="notification_steps">Allow notifications for Wakeup Assistant, including Wake reminders if listed, so you can retry a missed or blocked wake.</string>
+    <string name="notification_steps">Allow notifications for Wakeup Assistant, including Wake reminders if listed, so you can retry a missed or blocked wake. If you use Keep Alive, allow its notification channel too.</string>
     <string name="battery">Battery optimisation</string>
     <string name="battery_steps">In Battery optimisation, show all apps. Select Wakeup Assistant and choose Don’t optimise.</string>
     <string name="vivo_start">vivo · Autostart</string>

@@ -35,7 +35,7 @@ final class SetupChecklist {
     final List<Item> items = new ArrayList<>();
     private final SharedPreferences confirmations;
 
-    SetupChecklist(Context context) {
+    SetupChecklist(Context context, boolean keepAlive) {
         confirmations = context.getSharedPreferences("setup", Context.MODE_PRIVATE);
         String name = context.getPackageName();
         Uri app = Uri.fromParts("package", name, null);
@@ -44,18 +44,14 @@ final class SetupChecklist {
                     new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, app),
                     Settings.canDrawOverlays(context), null));
         }
-        // Android 13+ grants USE_EXACT_ALARM automatically.
-        if (Build.VERSION.SDK_INT >= 31 && Build.VERSION.SDK_INT <= 32) {
-            items.add(new Item(R.string.exact_alarms, R.string.alarm_steps,
-                    new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, app),
-                    context.getSystemService(AlarmManager.class).canScheduleExactAlarms(), null));
-        }
+        Item alarms = exactAlarms(context);
+        if (alarms != null) items.add(alarms);
         Intent notifications = Build.VERSION.SDK_INT >= 26
                 ? new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                     .putExtra(Settings.EXTRA_APP_PACKAGE, name)
                 : new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app);
         items.add(new Item(R.string.notifications, R.string.notification_steps,
-                notifications, WakeNotifications.enabled(context), null));
+                notifications, WakeNotifications.enabled(context, keepAlive), null));
         if (Build.VERSION.SDK_INT >= 23) {
             items.add(new Item(R.string.battery, R.string.battery_steps,
                     new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
@@ -76,6 +72,23 @@ final class SetupChecklist {
                     new Intent().setClassName("com.vivo.abe",
                             "com.vivo.applicationbehaviorengine.ui.ExcessivePowerManagerActivity"));
         }
+    }
+
+    private static Item exactAlarms(Context context) {
+        // Android 13+ grants USE_EXACT_ALARM automatically.
+        if (Build.VERSION.SDK_INT < 31 || Build.VERSION.SDK_INT > 32) return null;
+        Uri app = Uri.fromParts("package", context.getPackageName(), null);
+        return new Item(R.string.exact_alarms, R.string.alarm_steps,
+                new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, app),
+                context.getSystemService(AlarmManager.class).canScheduleExactAlarms(), null);
+    }
+
+    static boolean requireExactAlarms(Activity activity, int message) {
+        Item alarms = exactAlarms(activity);
+        if (alarms == null || alarms.done) return true;
+        Toast.makeText(activity, message, Toast.LENGTH_LONG).show();
+        open(activity, alarms.shortcut);
+        return false;
     }
 
     private void manual(String key, int title, int steps, Intent shortcut) {

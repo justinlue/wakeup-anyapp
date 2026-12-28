@@ -102,6 +102,7 @@ public final class AppPickerActivity extends AppCompatActivity {
     }
 
     private void testWake(TargetApp app) {
+        if (!SetupChecklist.requireExactAlarms(this, R.string.test_needs_alarms)) return;
         try {
             new AndroidTimers(this).engine.testWake(app.packageName,
                     (target, at) -> TestWakeReceiver.schedule(this, target, at));

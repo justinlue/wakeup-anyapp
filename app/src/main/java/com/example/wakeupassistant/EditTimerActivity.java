@@ -1,16 +1,11 @@
 package com.example.wakeupassistant;
 
-import android.app.AlarmManager;
 import android.content.Intent;
-import android.net.Uri;
-import android.os.Build;
 import android.os.Bundle;
-import android.provider.Settings;
 import android.text.format.DateFormat;
 import android.view.View;
 import android.widget.CheckBox;
 import android.widget.EditText;
-import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.app.AlertDialog;
@@ -119,12 +114,8 @@ public final class EditTimerActivity extends AppCompatActivity {
                     ? TimerDraft.repeating(target, hours, minutes, selectedDays())
                     : TimerDraft.oneTime(target, hours, minutes);
             draft.options(binding.label.getText().toString(), binding.alert.isChecked());
-            if (Build.VERSION.SDK_INT >= 31 && Build.VERSION.SDK_INT <= 32
-                    && !getSystemService(AlarmManager.class).canScheduleExactAlarms()) {
+            if (!SetupChecklist.requireExactAlarms(this, R.string.need_alarms)) {
                 binding.message.setText(R.string.need_alarms);
-                Toast.makeText(this, R.string.need_alarms, Toast.LENGTH_LONG).show();
-                SetupChecklist.open(this, new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
-                        Uri.fromParts("package", getPackageName(), null)));
                 return;
             }
             TimerEngine engine = new AndroidTimers(this).engine;

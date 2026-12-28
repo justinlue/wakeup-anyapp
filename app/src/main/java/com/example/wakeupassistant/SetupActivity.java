@@ -30,11 +30,11 @@ public final class SetupActivity extends AppCompatActivity {
         setContentView(binding.getRoot());
         binding.copy.setOnClickListener(v -> copyLog());
         AndroidTimers timers = new AndroidTimers(this);
-        TimerStorage storage = new TimerStorage(timers.preferences);
-        binding.keepAlive.setChecked(storage.keepAliveEnabled());
+        binding.keepAlive.setChecked(timers.storage.keepAliveEnabled());
         binding.keepAlive.setOnCheckedChangeListener((button, enabled) -> {
-            storage.setKeepAliveEnabled(enabled);
+            timers.storage.setKeepAliveEnabled(enabled);
             timers.engine.refreshKeepAlive();
+            refreshChecklist();
         });
     }
 
@@ -46,7 +46,11 @@ public final class SetupActivity extends AppCompatActivity {
 
     @Override protected void onResume() {
         super.onResume();
-        SetupChecklist checklist = new SetupChecklist(this);
+        refreshChecklist();
+    }
+
+    private void refreshChecklist() {
+        SetupChecklist checklist = new SetupChecklist(this, binding.keepAlive.isChecked());
         binding.checklist.removeAllViews();
         for (SetupChecklist.Item item : checklist.items) {
             RowSetupBinding row = RowSetupBinding.inflate(getLayoutInflater(), binding.checklist, true);

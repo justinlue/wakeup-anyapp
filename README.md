@@ -42,7 +42,7 @@ Menu names vary by phone.
 | --- | --- |
 | Display over other apps (Android 6+) | Select the app and allow display over other apps for background Wakes. |
 | Exact alarms (Android 12 and 12L) | Allow alarms and reminders. Android 13+ grants this app exact alarm access automatically. |
-| Notifications | Allow notifications, including **Wake reminders** if listed. Accept the permission prompt on Android 13+. |
+| Notifications | Allow notifications, including **Wake reminders** if listed. If using Keep Alive, allow its channel too. Accept the permission prompt on Android 13+. |
 | Battery optimisation (Android 6+) | Show all apps, select Wakeup Assistant and choose **Don’t optimise**. |
 
 On vivo, check each switch yourself before selecting **Mark as done**.
@@ -125,7 +125,7 @@ the Target App. Choose the Timer type, enter the time and tap **Save timer**.
   before the Target App appears. Repeat with a real Countdown and leave the
   phone locked. After 60 seconds the Wake screen should close, the display
   should be free to sleep and a notification should remain. Tap it and
-  unlock to check the Target App opens.
+  unlock to check that the Target App comes to the foreground.
 - Schedule two different apps 59 seconds apart. Leave the phone locked
   until 70 seconds after the first Fire. Only the first Wake should time
   out. Unlock and check that only the second app comes forward. Repeat
@@ -137,6 +137,11 @@ the Target App. Choose the Timer type, enter the time and tap **Save timer**.
 - Start with all Timers off. Save two Countdowns and check for one silent
   ongoing notification showing the earlier deadline. Tap it to return to
   the app. Disable the earlier Timer and check that the notification updates.
+- On Android 8+, block only the **Keep Alive** notification channel in
+  Android settings. Return to **Setup and log** and check that **Notifications**
+  shows **Action needed**. Switch Keep Alive off and back on. The row should
+  immediately change to **Ready** and then **Action needed**. Restore the
+  channel and check that the row returns to **Ready**.
 - Turn **Keep Alive** off in **Setup and log**. Check the notification
   disappears and the remaining Timer still Fires. Turn Keep Alive back on.
   Check that the notification disappears whenever the last Timer turns off.

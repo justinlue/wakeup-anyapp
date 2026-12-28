@@ -6,7 +6,6 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.IBinder;
 
@@ -14,7 +13,7 @@ import java.text.DateFormat;
 import java.util.Date;
 
 public final class KeepAliveService extends Service {
-    private static final String CHANNEL = "keep_alive";
+    static final String CHANNEL = "keep_alive";
     private static final int NOTIFICATION_ID = 2;
 
     @Override public IBinder onBind(Intent intent) { return null; }
@@ -67,13 +66,8 @@ public final class KeepAliveService extends Service {
     }
 
     private String timerName(Timer timer) {
-        String app = timer.packageName;
-        PackageManager manager = getPackageManager();
-        try {
-            app = manager.getApplicationLabel(manager.getApplicationInfo(app, 0)).toString();
-        } catch (PackageManager.NameNotFoundException | SecurityException unavailable) {
-            // A Timer can outlive its Target App.
-        }
+        String app = TargetNames.display(this, timer.packageName,
+                AndroidWake.resolve(this, timer.packageName));
         return timer.label.isEmpty() ? app : getString(R.string.keep_alive_next, app, timer.label);
     }
 }

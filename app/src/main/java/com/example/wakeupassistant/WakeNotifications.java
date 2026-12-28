@@ -27,12 +27,18 @@ final class WakeNotifications implements TimerEngine.Notifications {
         this.context = context;
     }
 
-    static boolean enabled(Context context) {
+    static boolean enabled(Context context, boolean keepAlive) {
         if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return false;
         if (Build.VERSION.SDK_INT < 26) return true;
-        NotificationChannel channel = context.getSystemService(NotificationManager.class)
-                .getNotificationChannel(CHANNEL);
-        // The first fallback notification creates this channel.
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
+        return channelEnabled(manager, CHANNEL)
+                && (!keepAlive || channelEnabled(manager, KeepAliveService.CHANNEL));
+    }
+
+    @androidx.annotation.RequiresApi(26)
+    private static boolean channelEnabled(NotificationManager manager, String id) {
+        // Each channel is created when its first notification is posted.
+        NotificationChannel channel = manager.getNotificationChannel(id);
         return channel == null || channel.getImportance() != NotificationManager.IMPORTANCE_NONE;
     }
 

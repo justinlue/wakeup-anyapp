@@ -8,11 +8,13 @@ import android.provider.Settings;
 
 final class AndroidTimers {
     final SharedPreferences preferences;
+    final TimerStorage storage;
     final TimerEngine engine;
 
     AndroidTimers(Context context) {
         preferences = context.getSharedPreferences("timers", Context.MODE_PRIVATE);
-        engine = new TimerEngine(() -> now(context), new TimerStorage(preferences),
+        storage = new TimerStorage(preferences);
+        engine = new TimerEngine(() -> now(context), storage,
                 new AndroidAlarms(context),
                 new WakeQueue(context), new AndroidEventLog(context), new WakeNotifications(context));
     }
