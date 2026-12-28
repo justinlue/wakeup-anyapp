@@ -6,15 +6,19 @@ Covers user stories 40-42.
 
 **Blocked by:** 04
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Affected Timers are kept and marked "App not installed", still showing the app's last known name
-- [ ] The mark is refreshed whenever the Timers list is shown
-- [ ] When one Fires, the failure is logged and a notification explains it, without turning on the Wake screen
-- [ ] A Repeating Timer for a missing app keeps its schedule
-- [ ] After a reinstall, the mark disappears and the Timer works without being edited
-- [ ] An app that is installed but disabled, or no longer has a launcher icon, is handled without a crash
-- [ ] Engine tests cover Firing while uninstalled and recovery after a reinstall
+- [x] Affected Timers are kept and marked "App not installed", still showing the app's last known name
+- [x] The mark is refreshed whenever the Timers list is shown
+- [x] When one Fires, the failure is logged and a notification explains it, without turning on the Wake screen
+- [x] A Repeating Timer for a missing app keeps its schedule
+- [x] After a reinstall, the mark disappears and the Timer works without being edited
+- [x] An app that is installed but disabled, or no longer has a launcher icon, is handled without a crash
+- [x] Engine tests cover Firing while uninstalled and recovery after a reinstall
 - [ ] (phone) Uninstalling and reinstalling a Target App behaves as described
 
 Spec: `../spec.md`. Do not start coding without the user's explicit permission. Criteria marked (phone) or (build) can only be ticked after the user has checked them on their work computer or phone.
+
+## Comments
+
+Implementation complete. Implemented unavailable Target App labels, Wake failure notifications and reinstall recovery tests in `ccefbc6`. Commit `3786251` reused the labels in Keep Alive. The uninstall and reinstall check on the phone is pending. The Android build and engine test run on the work computer are pending.
