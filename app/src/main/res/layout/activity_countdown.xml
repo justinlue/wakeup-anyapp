@@ -15,35 +15,82 @@
             android:layout_height="wrap_content"
             android:textAppearance="?attr/textAppearanceHeadline5" />
 
-        <TextView
+        <RadioGroup
+            android:id="@+id/kind"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="@string/duration_hint" />
+            android:checkedButton="@id/countdown">
 
-        <EditText
-            android:id="@+id/hours"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:hint="@string/hours"
-            android:inputType="number"
-            android:minHeight="48dp" />
+            <RadioButton
+                android:id="@+id/countdown"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/countdown" />
+            <RadioButton
+                android:id="@+id/one_time"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/one_time" />
+            <RadioButton
+                android:id="@+id/repeating"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/repeating" />
+        </RadioGroup>
 
-        <EditText
-            android:id="@+id/minutes"
+        <LinearLayout
+            android:id="@+id/duration"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:hint="@string/minutes"
-            android:inputType="number"
-            android:minHeight="48dp" />
+            android:orientation="vertical">
 
-        <EditText
-            android:id="@+id/seconds"
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="@string/duration_hint" />
+
+            <EditText
+                android:id="@+id/hours"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="@string/hours"
+                android:inputType="number"
+                android:minHeight="48dp" />
+
+            <EditText
+                android:id="@+id/minutes"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="@string/minutes"
+                android:inputType="number"
+                android:minHeight="48dp" />
+
+            <EditText
+                android:id="@+id/seconds"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="@string/seconds"
+                android:inputType="number"
+                android:minHeight="48dp" />
+        </LinearLayout>
+
+        <TimePicker
+            android:id="@+id/time"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:hint="@string/seconds"
-            android:inputType="number"
-            android:minHeight="48dp" />
+            android:timePickerMode="spinner"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:id="@+id/days"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone" />
 
         <TextView
             android:id="@+id/message"

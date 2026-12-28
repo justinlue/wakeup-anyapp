@@ -28,11 +28,26 @@ Run the Timer engine JUnit tests from the same directory with
 - Repeat in light and dark mode. Check that the search field and buttons stay
   clear of the system bars and keyboard.
 
+### Clock times and weekdays
+
+- Choose **Add timer** for a Target App. Set a **One-time timer** for two
+  minutes ahead and tap **Save timer**. Check the time and date in **Timers**,
+  then check that the app comes forward once and the Timer stays listed as
+  **Off**. Choose an earlier time and check that **Next fire** is tomorrow.
+- Set a **Repeating timer** with no days. Check the validation message, select
+  only today and set a time two minutes ahead. Reopen the app and check the
+  selected weekday. After the Wake, check that **Next fire** is a week away.
+- Try all seven days. Check that weekday names follow the phone language and
+  that the picker, chosen time and **Next fire** follow the 12/24-hour setting.
+- When upgrading from the Countdown-only version, keep an active Countdown.
+  Verify it is still listed and Fires once at its original time.
+
 ### Countdowns and Event Log
 
-- From **Timers**, tap **Choose app to wake** and choose **Countdown**.
+- From **Timers**, tap **Choose app to wake** and select **Add timer**
+  for a Target App. Choose **Countdown**.
   Check that 4 seconds and 24 hours plus 1 second show an error. Try 5 seconds
-  and 24 hours. Grant the requested permissions and retry **Start countdown**.
+  and 24 hours. Grant the requested permissions and retry **Save timer**.
 - Set two Countdowns for different apps, first 1 minute 30 seconds and then
   1 minute.
   Close and reopen Wakeup Assistant. Check creation order and **Next fire**

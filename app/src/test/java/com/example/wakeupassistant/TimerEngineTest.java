@@ -6,15 +6,16 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TimeZone;
 
 import static org.junit.Assert.*;
 
 public class TimerEngineTest {
     private final Map<String, Long> scheduled = new HashMap<>();
-    private List<Countdown> saved = new ArrayList<>();
+    private List<Timer> saved = new ArrayList<>();
     private final TimerEngine.Storage storage = new TimerEngine.Storage() {
-        public List<Countdown> load() { return new ArrayList<>(saved); }
-        public void save(List<Countdown> timers) { saved = new ArrayList<>(timers); }
+        public List<Timer> load() { return new ArrayList<>(saved); }
+        public void save(List<Timer> timers) { saved = new ArrayList<>(timers); }
     };
     private final TimerEngine.Alarms alarms = new TimerEngine.Alarms() {
         public void cancel(String id) { scheduled.remove(id); }
@@ -48,8 +49,8 @@ public class TimerEngineTest {
         String id = engine.timers().get(0).id;
         TimerEngine receiver = new TimerEngine(() -> new TimerEngine.Time(500000, 14350, 2),
                 storage, alarms, wakes::add, log);
-        receiver.fire(id);
-        receiver.fire(id);
+        receiver.fire(id, 105000);
+        receiver.fire(id, 105000);
         List<Event> events = engine.events();
         assertEquals(3, events.size());
         assertEquals(Event.Kind.WAKE_REQUESTED, events.get(0).kind);
@@ -63,7 +64,7 @@ public class TimerEngineTest {
         engine.add("mail", 0, 0, 5);
         TimerEngine restarted = new TimerEngine(() -> new TimerEngine.Time(106500, 1000, 3),
                 storage, alarms, target -> false, log);
-        restarted.fire(engine.timers().get(0).id);
+        restarted.fire(engine.timers().get(0).id, 105000);
         assertFalse(restarted.manualWake("maps"));
         assertTrue(engine.manualWake("notes"));
         List<Event> events = engine.events();
@@ -85,7 +86,7 @@ public class TimerEngineTest {
 
     @Test public void savesMinimumCountdownAndSchedulesItsFireTime() {
         engine.add("maps", 0, 0, 5);
-        Countdown timer = engine.timers().get(0);
+        Timer timer = engine.timers().get(0);
         assertEquals("maps", timer.packageName);
         assertTrue(timer.on);
         assertEquals(105000, timer.endMillis);
@@ -111,7 +112,7 @@ public class TimerEngineTest {
         engine.add("maps", 1, 20, 15);
         engine.add("mail", 0, 1, 0);
         engine.add("maps", 1, 20, 15);
-        List<Countdown> timers = engine.timers();
+        List<Timer> timers = engine.timers();
         assertEquals("maps", timers.get(0).packageName);
         assertEquals("mail", timers.get(1).packageName);
         assertEquals("maps", timers.get(2).packageName);
@@ -129,14 +130,79 @@ public class TimerEngineTest {
         String id = engine.timers().get(0).id;
         TimerEngine reopened = new TimerEngine(() -> new TimerEngine.Time(105000, 14000, 2),
                 storage, alarms, wakes::add, log);
-        reopened.fire(id);
-        reopened.fire(id);
+        reopened.fire(id, 105000);
+        reopened.fire(id, 105000);
         assertEquals(1, wakes.size());
         assertEquals("maps", wakes.get(0));
         assertFalse(reopened.timers().get(0).on);
         assertTrue(reopened.timers().get(1).on);
         reopened.delete(id);
-        reopened.fire(id);
+        reopened.fire(id, 105000);
         assertEquals(1, wakes.size());
+    }
+
+    private TimerEngine at(long millis, String zone) {
+        return new TimerEngine(() -> new TimerEngine.Time(millis, 0, 1, TimeZone.getTimeZone(zone)),
+                storage, alarms, wakes::add, log);
+    }
+
+    @Test public void oneTimeUsesTodayOrTomorrowAndSwitchesOffAfterMidnight() {
+        TimerEngine evening = at(86340000L, "UTC");
+        evening.addOneTime("maps", 0, 0);
+        evening.addOneTime("mail", 23, 59);
+        Timer midnight = evening.timers().get(0);
+        assertEquals(Long.valueOf(86400000L), scheduled.get(midnight.id));
+        assertEquals(172740000L, evening.timers().get(1).endMillis);
+        at(86400000L, "UTC").fire(midnight.id, midnight.endMillis);
+        assertFalse(evening.timers().get(0).on);
+        assertEquals("maps", wakes.get(0));
+        at(86400000L, "UTC").addOneTime("notes", 0, 1);
+        assertEquals(86460000L, evening.timers().get(2).endMillis);
+    }
+
+    @Test public void repeatingRequiresSelectedDaysAndValidClockTime() {
+        assertThrows(IllegalArgumentException.class, () -> engine.addRepeating("maps", 9, 0, 0));
+        assertThrows(IllegalArgumentException.class, () -> engine.addRepeating("maps", 9, 0, 128));
+        assertThrows(IllegalArgumentException.class, () -> engine.addOneTime("maps", 24, 0));
+        assertThrows(IllegalArgumentException.class, () -> engine.addOneTime("maps", 0, 60));
+        assertTrue(engine.timers().isEmpty());
+        assertTrue(scheduled.isEmpty());
+    }
+
+    @Test public void saturdayToSundayThenOneWeekLaterIgnoresOldDelivery() {
+        // Epoch day 2 is Saturday, 3 January 1970.
+        TimerEngine saturday = at(172800000L, "UTC");
+        saturday.addRepeating("maps", 0, 0, 1);
+        Timer sunday = saturday.timers().get(0);
+        assertEquals(Long.valueOf(259200000L), scheduled.get(sunday.id));
+        TimerEngine receiver = at(259200000L, "UTC");
+        receiver.fire(sunday.id, sunday.endMillis);
+        Timer next = receiver.timers().get(0);
+        assertTrue(next.on);
+        assertEquals(864000000L, next.endMillis);
+        assertEquals(Long.valueOf(next.endMillis), scheduled.get(next.id));
+        at(next.endMillis, "UTC").fire(next.id, sunday.endMillis);
+        assertEquals(1, wakes.size());
+        assertEquals(next.endMillis, receiver.timers().get(0).endMillis);
+    }
+
+    @Test public void dailySpringGapUsesFirstValidMinuteThenReturnsToChosenTime() {
+        String zone = "America/New_York";
+        TimerEngine midnight = at(1710046800000L, zone); // March 10, 2024
+        midnight.addRepeating("maps", 2, 30, 127);
+        Timer timer = midnight.timers().get(0);
+        assertEquals(1710054000000L, timer.endMillis); // 03:00 EDT
+        at(timer.endMillis, zone).fire(timer.id, timer.endMillis);
+        assertEquals(1710138600000L, midnight.timers().get(0).endMillis); // Monday 02:30 EDT
+    }
+
+    @Test public void dailyFallOverlapUsesFirstOccurrenceOnly() {
+        String zone = "America/New_York";
+        TimerEngine midnight = at(1730606400000L, zone); // November 3, 2024
+        midnight.addRepeating("maps", 1, 30, 127);
+        Timer timer = midnight.timers().get(0);
+        assertEquals(1730611800000L, timer.endMillis); // 01:30 EDT
+        at(timer.endMillis, zone).fire(timer.id, timer.endMillis);
+        assertEquals(1730701800000L, midnight.timers().get(0).endMillis); // Monday 01:30 EST
     }
 }

@@ -4,6 +4,8 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
+import android.text.TextUtils;
+import android.text.format.DateFormat;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.BaseAdapter;
@@ -13,13 +15,18 @@ import androidx.appcompat.app.AppCompatActivity;
 import com.example.wakeupassistant.databinding.ActivityTimersBinding;
 import com.example.wakeupassistant.databinding.RowCountdownBinding;
 
-import java.text.DateFormat;
+import java.text.DateFormatSymbols;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
+import java.util.Locale;
+import java.util.TimeZone;
 
 public final class TimersActivity extends AppCompatActivity {
-    private final CountdownAdapter adapter = new CountdownAdapter();
+    private final TimerAdapter adapter = new TimerAdapter();
     private final SharedPreferences.OnSharedPreferenceChangeListener changes =
             (prefs, key) -> refresh();
     private AndroidTimers timers;
@@ -63,25 +70,54 @@ public final class TimersActivity extends AppCompatActivity {
         }
     }
 
-    private final class CountdownAdapter extends BaseAdapter {
-        List<Countdown> rows = Collections.emptyList();
+    private String summary(Timer timer) {
+        if (timer.kind == Timer.Kind.COUNTDOWN) {
+            long seconds = timer.durationMillis / 1000;
+            return getString(R.string.duration_summary, seconds / 3600, seconds / 60 % 60, seconds % 60);
+        }
+        // Format the selected clock face independently of the next date's DST adjustment.
+        java.text.DateFormat format = DateFormat.getTimeFormat(this);
+        format.setTimeZone(TimeZone.getTimeZone("UTC"));
+        String time = format.format(new Date((timer.hour * 60L + timer.minute) * 60000L));
+        if (timer.kind == Timer.Kind.ONE_TIME) return getString(R.string.once_summary, time);
+
+        List<String> days = new ArrayList<>();
+        String[] names = DateFormatSymbols.getInstance().getShortWeekdays();
+        int first = Calendar.getInstance().getFirstDayOfWeek() - 1;
+        for (int i = 0; i < 7; i++) {
+            int day = (first + i) % 7;
+            if ((timer.days & (1 << day)) != 0) days.add(names[day + 1]);
+        }
+        return getString(R.string.repeat_summary, time, TextUtils.join(", ", days));
+    }
+
+    private String nextFire(long millis) {
+        Date date = new Date(millis);
+        Locale locale = Locale.getDefault();
+        String pattern = DateFormat.getBestDateTimePattern(locale,
+                DateFormat.is24HourFormat(this) ? "Hms" : "hms");
+        String when = getString(R.string.date_time, DateFormat.getDateFormat(this).format(date),
+                new SimpleDateFormat(pattern, locale).format(date));
+        return getString(R.string.next_fire, when);
+    }
+
+    private final class TimerAdapter extends BaseAdapter {
+        List<Timer> rows = Collections.emptyList();
 
         @Override public int getCount() { return rows.size(); }
-        @Override public Countdown getItem(int position) { return rows.get(position); }
+        @Override public Timer getItem(int position) { return rows.get(position); }
         @Override public long getItemId(int position) { return position; }
 
         @Override public View getView(int position, View recycled, ViewGroup parent) {
             RowCountdownBinding row = recycled == null
                     ? RowCountdownBinding.inflate(getLayoutInflater(), parent, false)
                     : RowCountdownBinding.bind(recycled);
-            Countdown timer = getItem(position);
+            Timer timer = getItem(position);
             String name = appName(timer.packageName);
             row.name.setText(name);
-            DateFormat format = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM);
-            row.status.setText(timer.on
-                    ? getString(R.string.next_fire, format.format(new Date(timer.endMillis)))
-                    : getString(R.string.off));
-            row.delete.setContentDescription(getString(R.string.delete_countdown, name));
+            row.summary.setText(summary(timer));
+            row.status.setText(timer.on ? nextFire(timer.endMillis) : getString(R.string.off));
+            row.delete.setContentDescription(getString(R.string.delete_timer, name));
             row.delete.setOnClickListener(v -> timers.engine.delete(timer.id));
             return row.getRoot();
         }

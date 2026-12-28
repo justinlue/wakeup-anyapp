@@ -17,20 +17,23 @@ final class AndroidAlarms implements TimerEngine.Alarms {
         alarms = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
     }
 
-    private PendingIntent delivery(String id) {
+    private PendingIntent delivery(String id, long atMillis, int flags) {
         Intent intent = new Intent(context, CountdownReceiver.class)
-                .setData(Uri.fromParts("countdown", id, null));
-        return PendingIntent.getBroadcast(context, 0, intent, FLAGS);
+                .setData(Uri.fromParts("countdown", id, null))
+                .putExtra("occurrence", atMillis);
+        return PendingIntent.getBroadcast(context, 0, intent, FLAGS | flags);
     }
 
     @Override public void schedule(String id, long atMillis) {
         Intent home = new Intent(context, TimersActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent show = PendingIntent.getActivity(context, 0, home, FLAGS);
-        alarms.setAlarmClock(new AlarmManager.AlarmClockInfo(atMillis, show), delivery(id));
+        alarms.setAlarmClock(new AlarmManager.AlarmClockInfo(atMillis, show),
+                delivery(id, atMillis, PendingIntent.FLAG_CANCEL_CURRENT));
     }
 
     @Override public void cancel(String id) {
-        alarms.cancel(delivery(id));
+        PendingIntent current = delivery(id, 0, PendingIntent.FLAG_NO_CREATE);
+        if (current != null) alarms.cancel(current);
     }
 }

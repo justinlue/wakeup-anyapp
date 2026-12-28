@@ -118,7 +118,7 @@ public final class AppPickerActivity extends AppCompatActivity {
             row.icon.setImageDrawable(app.icon);
             row.wake.setContentDescription(getString(R.string.wake_app, app.name));
             row.wake.setOnClickListener(v -> wake(app));
-            row.countdown.setContentDescription(getString(R.string.countdown_for, app.name));
+            row.countdown.setContentDescription(getString(R.string.timer_for, app.name));
             row.countdown.setOnClickListener(v -> {
                 startActivity(new Intent(AppPickerActivity.this, CountdownActivity.class)
                         .putExtra("name", app.name).putExtra("package", app.packageName));

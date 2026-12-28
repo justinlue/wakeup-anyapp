@@ -1,6 +1,7 @@
 package com.example.wakeupassistant;
 
 import java.util.List;
+import java.util.TimeZone;
 import java.util.UUID;
 
 public final class TimerEngine {
@@ -12,8 +13,14 @@ public final class TimerEngine {
         public final long wallMillis;
         public final long elapsedMillis;
         public final int boot;
+        public final TimeZone zone;
 
         public Time(long wallMillis, long elapsedMillis, int boot) {
+            this(wallMillis, elapsedMillis, boot, TimeZone.getDefault());
+        }
+
+        public Time(long wallMillis, long elapsedMillis, int boot, TimeZone zone) {
+            this.zone = zone;
             this.wallMillis = wallMillis;
             this.elapsedMillis = elapsedMillis;
             this.boot = boot;
@@ -21,8 +28,8 @@ public final class TimerEngine {
     }
 
     public interface Storage {
-        List<Countdown> load();
-        void save(List<Countdown> timers);
+        List<Timer> load();
+        void save(List<Timer> timers);
     }
 
     public interface Alarms {
@@ -52,7 +59,7 @@ public final class TimerEngine {
         this.alarms = alarms;
     }
 
-    public List<Countdown> timers() {
+    public List<Timer> timers() {
         return storage.load();
     }
 
@@ -77,14 +84,28 @@ public final class TimerEngine {
         return requested;
     }
 
-    public void fire(String id) {
+    void fireLegacyCountdown(String id) {
+        for (Timer timer : timers()) {
+            if (timer.kind == Timer.Kind.COUNTDOWN && timer.id.equals(id)) {
+                fire(id, timer.endMillis);
+                return;
+            }
+        }
+    }
+
+    public void fire(String id, long occurrenceMillis) {
         Time now = clock.now();
-        List<Countdown> timers = timers();
+        List<Timer> timers = timers();
         for (int i = 0; i < timers.size(); i++) {
-            Countdown timer = timers.get(i);
-            if (timer.on && timer.id.equals(id)) {
-                timers.set(i, new Countdown(id, timer.packageName, timer.durationMillis,
-                        timer.endMillis, timer.endElapsedMillis, timer.boot, false));
+            Timer timer = timers.get(i);
+            if (timer.on && timer.id.equals(id) && timer.endMillis == occurrenceMillis) {
+                boolean repeat = timer.kind == Timer.Kind.REPEATING;
+                long end = repeat ? ClockSchedule.next(Math.max(now.wallMillis, timer.endMillis),
+                        now.zone, timer.hour, timer.minute, timer.days) : timer.endMillis;
+                if (repeat) alarms.schedule(id, end);
+                timers.set(i, new Timer(id, timer.packageName, timer.durationMillis, end,
+                        timer.endElapsedMillis, timer.boot, repeat, timer.kind,
+                        timer.hour, timer.minute, timer.days));
                 storage.save(timers);
                 long late = now.boot >= 0 && now.boot == timer.boot
                         ? now.elapsedMillis - timer.endElapsedMillis
@@ -98,10 +119,10 @@ public final class TimerEngine {
     }
 
     public void delete(String id) {
-        List<Countdown> timers = timers();
+        List<Timer> timers = timers();
         for (int i = 0; i < timers.size(); i++) {
             if (timers.get(i).id.equals(id)) {
-                Countdown removed = timers.remove(i);
+                Timer removed = timers.remove(i);
                 storage.save(timers);
                 alarms.cancel(id);
                 record(new Event(Event.Kind.DELETED, removed.packageName, clock.now().wallMillis));
@@ -122,12 +143,32 @@ public final class TimerEngine {
     public void add(String packageName, int hours, int minutes, int seconds) {
         long duration = durationMillis(hours, minutes, seconds);
         Time now = clock.now();
-        Countdown timer = new Countdown(UUID.randomUUID().toString(), packageName, duration,
+        Timer timer = new Timer(UUID.randomUUID().toString(), packageName, duration,
                 now.wallMillis + duration, now.elapsedMillis + duration, now.boot, true);
-        List<Countdown> timers = timers();
+        saveNew(timer, now);
+    }
+
+    public void addOneTime(String packageName, int hour, int minute) {
+        addClockTimer(packageName, hour, minute, 0);
+    }
+
+    public void addRepeating(String packageName, int hour, int minute, int days) {
+        if (days < 1 || days > 127) throw new IllegalArgumentException("Choose at least one day");
+        addClockTimer(packageName, hour, minute, days);
+    }
+
+    private void addClockTimer(String packageName, int hour, int minute, int days) {
+        Time now = clock.now();
+        long end = ClockSchedule.next(now.wallMillis, now.zone, hour, minute, days);
+        saveNew(new Timer(UUID.randomUUID().toString(), packageName, 0, end, 0, -1,
+                true, days == 0 ? Timer.Kind.ONE_TIME : Timer.Kind.REPEATING, hour, minute, days), now);
+    }
+
+    private void saveNew(Timer timer, Time now) {
+        List<Timer> timers = timers();
         timers.add(timer);
         alarms.schedule(timer.id, timer.endMillis);
         storage.save(timers);
-        record(new Event(Event.Kind.SET, packageName, now.wallMillis));
+        record(new Event(Event.Kind.SET, timer.packageName, now.wallMillis));
     }
 }
