@@ -51,6 +51,7 @@ public final class TimersActivity extends AppCompatActivity {
 
     @Override protected void onStart() {
         super.onStart();
+        timers.engine.restore();
         timers.preferences.registerOnSharedPreferenceChangeListener(changes);
         refresh();
     }

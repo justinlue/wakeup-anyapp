@@ -54,6 +54,8 @@ public final class SetupActivity extends AppCompatActivity {
 
     private String describe(Event event) {
         switch (event.kind) {
+            case ALARM_DENIED: return getString(R.string.log_alarm_denied);
+            case MISSED: return getString(R.string.log_missed, event.lateMillis);
             case SET: return getString(R.string.log_set);
             case DELETED: return getString(R.string.log_deleted);
             case FIRED: return getString(R.string.log_fired, event.lateMillis);

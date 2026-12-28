@@ -80,3 +80,24 @@ Run the Timer engine JUnit tests from the same directory with
   timestamps to the second and delivery lateness for each Fire. Tap
   **Copy event log** and paste into a notes app. Check that the phone model,
   Android version and entries match the device and log.
+
+### Restarts, clock changes and Missed Timers
+
+- Allow autostart on vivo and enable notifications. Set a 10-minute Countdown,
+  restart the phone, then unlock without reopening Wakeup Assistant. Check it
+  Fires at the original deadline, including time spent powered off.
+- Repeat with a short Countdown, leaving the phone off until more than a
+  minute after the deadline. After unlocking, check for a single Missed Timer
+  notification, an Event Log entry and an **Off** row. The Target App should
+  open only when you tap the notification.
+- Set a future One-time Timer, a Repeating Timer and a Countdown. Change
+  the time zone and adjust the clock. Check the clock Timers keep their
+  local times and the Countdown keeps its real remaining duration. Restore
+  automatic time and zone settings after testing.
+- Force-stop the app across a scheduled occurrence. Reopen it over a minute
+  late and check the missed notification and the next selected repeat day.
+  Reopen again to check for duplicates. Update the app in place with a future
+  Timer and check it still Fires.
+- On Android 12, revoke alarms and reminders while a Timer is on. Reopen
+  the app and check the Event Log for a scheduling failure. Grant access
+  again and verify the future alarm is restored.

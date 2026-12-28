@@ -26,6 +26,17 @@ final class ClockSchedule {
         }
     }
 
+    static long localOccurrence(Timer timer, TimeZone zone) {
+        long end = timer.endMillis;
+        int offset = timer.offsetMillis == Integer.MIN_VALUE
+                ? zone.getOffset(end) : timer.offsetMillis;
+        Calendar local = new GregorianCalendar(TimeZone.getTimeZone("UTC"));
+        local.setTimeInMillis(end + offset);
+        local.set(Calendar.HOUR_OF_DAY, timer.hour);
+        local.set(Calendar.MINUTE, timer.minute);
+        return resolve(local.getTimeInMillis(), zone);
+    }
+
     private static long resolve(long local, TimeZone zone) {
         long estimate = local - zone.getRawOffset();
         int before = zone.getOffset(estimate - 86400000L);

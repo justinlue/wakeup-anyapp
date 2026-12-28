@@ -14,6 +14,8 @@ public final class Timer {
     public final long endElapsedMillis;
     public final int boot;
     public final boolean on;
+    // Offset at the scheduled instant preserves the intended calendar date across travel.
+    public final int offsetMillis;
 
     public Timer(String id, String packageName, long durationMillis, long endMillis,
                  long endElapsedMillis, int boot, boolean on) {
@@ -23,6 +25,14 @@ public final class Timer {
 
     public Timer(String id, String packageName, long durationMillis, long endMillis,
                  long endElapsedMillis, int boot, boolean on, Kind kind, int hour, int minute, int days) {
+        this(id, packageName, durationMillis, endMillis, endElapsedMillis, boot, on, kind,
+                hour, minute, days, Integer.MIN_VALUE);
+    }
+
+    public Timer(String id, String packageName, long durationMillis, long endMillis,
+                 long endElapsedMillis, int boot, boolean on, Kind kind, int hour, int minute,
+                 int days, int offsetMillis) {
+        this.offsetMillis = offsetMillis;
         this.days = days;
         this.kind = kind;
         this.hour = hour;

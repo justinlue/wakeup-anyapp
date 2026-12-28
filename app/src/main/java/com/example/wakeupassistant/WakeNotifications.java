@@ -35,6 +35,7 @@ final class WakeNotifications implements TimerEngine.Notifications {
         }
         Intent target = AndroidWake.launcher(context, packageName);
         int title = R.string.log_blocked;
+        if (reason == TimerEngine.Result.MISSED) title = R.string.missed;
         if (reason == TimerEngine.Result.UNLOCK_TIMED_OUT) title = R.string.log_unlock_timeout;
         if (reason == TimerEngine.Result.FAILED) title = R.string.log_failed;
         if (target != null) {
