@@ -478,6 +478,97 @@ public class TimerEngineTest {
                 storage, alarms, wakes::add, log);
     }
 
+    @Test public void repeatingFiresAtAllSixClockTimesEveryChosenDay() {
+        TimeZone utc = TimeZone.getTimeZone("UTC");
+        now = new TimerEngine.Time(0, 0, 1, utc); // Thursday
+        double[] times = {9 * 60, 11 * 60 + 3, 13 * 60 + 24,
+                15 * 60 + 7, 16 * 60 + 20, 19 * 60 + 30};
+        engine.addRepeating("maps", times, 127);
+        String id = engine.timers().get(0).id;
+        long[] fires = {32400000L, 39780000L, 48240000L, 54420000L, 58800000L, 70200000L};
+        for (int i = 0; i < fires.length; i++) {
+            assertEquals(fires[i], engine.timers().get(0).endMillis);
+            now = new TimerEngine.Time(fires[i], 0, 1, utc);
+            engine.fire(id, fires[i]);
+            assertEquals(i + 1, wakes.size());
+            assertEquals("maps", wakes.get(i));
+        }
+        assertEquals(32400000L + 86400000L, engine.timers().get(0).endMillis);
+    }
+
+    @Test public void disabledSlotsAreNaNAndAreNeverScheduled() {
+        TimeZone utc = TimeZone.getTimeZone("UTC");
+        now = new TimerEngine.Time(0, 0, 1, utc);
+        double[] times = {Double.NaN, 9 * 60, Double.NaN, Double.NaN, 11 * 60 + 3, Double.NaN};
+        engine.addRepeating("maps", times, 127);
+        Timer timer = engine.timers().get(0);
+        assertTrue(Double.isNaN(timer.times[0]));
+        assertEquals(9 * 60, timer.times[1], 0);
+        assertTrue(Double.isNaN(timer.times[2]));
+        assertEquals(11 * 60 + 3, timer.times[4], 0);
+        assertEquals(32400000L, timer.endMillis);
+        now = new TimerEngine.Time(32400000L, 0, 1, utc);
+        engine.fire(timer.id, 32400000L);
+        assertEquals(39780000L, engine.timers().get(0).endMillis);
+        now = new TimerEngine.Time(39780000L, 0, 1, utc);
+        engine.fire(timer.id, 39780000L);
+        assertEquals(32400000L + 86400000L, engine.timers().get(0).endMillis);
+    }
+
+    @Test public void repeatingTimesFollowSelectedWeekdaysInChronologicalOrder() {
+        TimeZone utc = TimeZone.getTimeZone("UTC");
+        now = new TimerEngine.Time(0, 0, 1, utc); // Thursday
+        double[] times = {9 * 60, 11 * 60 + 3};
+        engine.addRepeating("maps", times, 2); // Monday only
+        Timer timer = engine.timers().get(0);
+        assertEquals(378000000L, timer.endMillis); // Monday 09:00
+        now = new TimerEngine.Time(378000000L, 0, 1, utc);
+        engine.fire(timer.id, 378000000L);
+        assertEquals(385380000L, engine.timers().get(0).endMillis); // Monday 11:03
+        now = new TimerEngine.Time(385380000L, 0, 1, utc);
+        engine.fire(timer.id, 385380000L);
+        assertEquals(982800000L, engine.timers().get(0).endMillis); // next Monday 09:00
+    }
+
+    @Test public void invalidRepeatingTimeSlotsAreRefused() {
+        assertThrows(IllegalArgumentException.class, () ->
+                engine.addRepeating("maps", new double[]{Double.NaN, Double.NaN}, 127));
+        assertThrows(IllegalArgumentException.class, () ->
+                engine.addRepeating("maps", new double[]{9 * 60, Double.NaN}, 0));
+        assertThrows(IllegalArgumentException.class, () ->
+                engine.addRepeating("maps", new double[]{24 * 60}, 127));
+        assertThrows(IllegalArgumentException.class, () ->
+                engine.addRepeating("maps", new double[]{-1}, 127));
+        assertThrows(IllegalArgumentException.class, () ->
+                engine.addRepeating("maps", new double[]{1, 2, 3, 4, 5, 6, 7}, 127));
+        assertTrue(engine.timers().isEmpty());
+        assertTrue(scheduled.isEmpty());
+    }
+
+    @Test public void conflictWarningChecksEveryRepeatingTimeSlot() {
+        TimerEngine start = at(0, "UTC"); // Thursday
+        start.addRepeating("notes", 11, 0, 127);
+        assertFalse(start.save(null, TimerDraft.repeating("maps",
+                new double[]{9 * 60, 11 * 60}, 127), false));
+        assertTrue(start.save(null, TimerDraft.repeating("maps",
+                new double[]{9 * 60, 11 * 60}, 127), true));
+    }
+
+    @Test public void missedEarlierSlotStillFiresAnotherSlotWithinTheGraceWindow() {
+        TimeZone utc = TimeZone.getTimeZone("UTC");
+        now = new TimerEngine.Time(0, 0, 1, utc);
+        double[] times = {9 * 60, 9 * 60 + 5};
+        engine.addRepeating("maps", times, 127);
+        String id = engine.timers().get(0).id;
+        now = new TimerEngine.Time(32760000L, 0, 2, utc); // 09:06, second slot 60s late
+        engine.restore();
+        assertEquals(Long.valueOf(118800000L), scheduled.get(id)); // next day 09:00
+        assertEquals(java.util.Collections.singletonList("maps"), wakes);
+        assertEquals(Event.Kind.WAKE_REQUESTED, engine.events().get(0).kind);
+        assertEquals(Event.Kind.FIRED, engine.events().get(1).kind);
+        assertEquals(Event.Kind.MISSED, engine.events().get(2).kind);
+    }
+
     @Test public void oneTimeUsesTodayOrTomorrowAndSwitchesOffAfterMidnight() {
         TimerEngine evening = at(86340000L, "UTC");
         evening.addOneTime("maps", 0, 0);

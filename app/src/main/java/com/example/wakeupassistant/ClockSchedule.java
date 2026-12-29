@@ -5,22 +5,59 @@ import java.util.GregorianCalendar;
 import java.util.TimeZone;
 
 final class ClockSchedule {
+    static final class Next {
+        final long millis;
+        final int minutes;
+
+        Next(long millis, int minutes) {
+            this.millis = millis;
+            this.minutes = minutes;
+        }
+    }
+
     static long next(long after, TimeZone zone, int hour, int minute, int days) {
         if (hour < 0 || hour > 23 || minute < 0 || minute > 59) {
             throw new IllegalArgumentException("Invalid clock time");
         }
+        double[] times = new double[Timer.SLOT_COUNT];
+        java.util.Arrays.fill(times, Double.NaN);
+        times[0] = hour * 60 + minute;
+        return nextSlot(after, zone, times, days).millis;
+    }
+
+    static Next nextSlot(long after, TimeZone zone, double[] times, int days) {
+        if (Timer.activeSlotCount(times) == 0) {
+            throw new IllegalArgumentException("No clock times");
+        }
+        for (double time : times) {
+            if (Double.isNaN(time)) continue;
+            if (time != Math.floor(time) || time < 0 || time >= 24 * 60) {
+                throw new IllegalArgumentException("Invalid clock time");
+            }
+        }
         // Keep the chosen date and time separate from clock changes while stepping by day.
         Calendar local = new GregorianCalendar(TimeZone.getTimeZone("UTC"));
         local.setTimeInMillis(after + zone.getOffset(after));
-        local.set(Calendar.HOUR_OF_DAY, hour);
-        local.set(Calendar.MINUTE, minute);
+        local.set(Calendar.HOUR_OF_DAY, 0);
+        local.set(Calendar.MINUTE, 0);
         local.set(Calendar.SECOND, 0);
         local.set(Calendar.MILLISECOND, 0);
         while (true) {
             int bit = Weekday.bit(local.get(Calendar.DAY_OF_WEEK));
             if (days == 0 || (days & bit) != 0) {
-                long candidate = resolve(local.getTimeInMillis(), zone);
-                if (candidate > after) return candidate;
+                long dayStart = local.getTimeInMillis();
+                long best = Long.MAX_VALUE;
+                int bestMinutes = -1;
+                for (double time : times) {
+                    if (Double.isNaN(time)) continue;
+                    int minutes = (int) time;
+                    long candidate = resolve(dayStart + minutes * 60000L, zone);
+                    if (candidate > after && candidate < best) {
+                        best = candidate;
+                        bestMinutes = minutes;
+                    }
+                }
+                if (bestMinutes >= 0) return new Next(best, bestMinutes);
             }
             local.add(Calendar.DATE, 1);
         }
@@ -30,14 +67,22 @@ final class ClockSchedule {
         long end = timer.endMillis;
         int offset = timer.offsetMillis == Integer.MIN_VALUE
                 ? zone.getOffset(end) : timer.offsetMillis;
-        return resolve(chosenLocalTime(timer, end + offset), zone);
+        int slot = timer.slotMinutes >= 0 ? timer.slotMinutes : timer.hour * 60 + timer.minute;
+        return resolve(chosenLocalTime(slot, end + offset), zone);
     }
 
     static long chosenLocalTime(Timer timer, long localMillis) {
+        int slot = timer.slotMinutes >= 0 ? timer.slotMinutes : timer.hour * 60 + timer.minute;
+        return chosenLocalTime(slot, localMillis);
+    }
+
+    static long chosenLocalTime(int slotMinutes, long localMillis) {
         Calendar local = new GregorianCalendar(TimeZone.getTimeZone("UTC"));
         local.setTimeInMillis(localMillis);
-        local.set(Calendar.HOUR_OF_DAY, timer.hour);
-        local.set(Calendar.MINUTE, timer.minute);
+        local.set(Calendar.HOUR_OF_DAY, slotMinutes / 60);
+        local.set(Calendar.MINUTE, slotMinutes % 60);
+        local.set(Calendar.SECOND, 0);
+        local.set(Calendar.MILLISECOND, 0);
         return local.getTimeInMillis();
     }
 

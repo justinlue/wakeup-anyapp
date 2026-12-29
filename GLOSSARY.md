@@ -25,7 +25,7 @@ A Timer that fires once at a chosen clock time.
 _Avoid_: Single alarm
 
 **Repeating Timer**:
-A Timer that fires at a chosen clock time on selected days of the week.
+A Timer that fires at up to six chosen clock times on selected days of the week.
 _Avoid_: Recurring alarm, daily timer
 
 **Fire**:

@@ -223,23 +223,28 @@ public final class TimerEngine {
                     now.wallMillis + remaining, now.elapsedMillis + remaining, now.boot, true, timer.offsetMillis);
         } else {
             long end = ClockSchedule.localOccurrence(timer, now.zone);
+            int slot = timer.slotMinutes;
             if (end > now.wallMillis) {
                 // A rollback can make an earlier local date eligible again.
-                long candidate = ClockSchedule.next(now.wallMillis, now.zone,
-                        timer.hour, timer.minute, timer.days);
-                long local = candidate + now.zone.getOffset(candidate);
-                if (ClockSchedule.chosenLocalTime(timer, local) > timer.handledThroughLocal) {
-                    end = candidate;
+                ClockSchedule.Next candidate = ClockSchedule.nextSlot(now.wallMillis,
+                        now.zone, timer.times, timer.days);
+                long local = candidate.millis + now.zone.getOffset(candidate.millis);
+                if (ClockSchedule.chosenLocalTime(candidate.minutes, local)
+                        > timer.handledThroughLocal) {
+                    end = candidate.millis;
+                    slot = candidate.minutes;
                 }
             }
-            timer = timer.withState(end, 0, -1, true, now.zone.getOffset(end));
+            timer = timer.withState(end, 0, -1, true, now.zone.getOffset(end),
+                    timer.handledThroughLocal, slot);
         }
         long late = now.wallMillis - timer.endMillis;
         if (late < 0) {
             Timer previous = timers.get(i);
             if (previous.endMillis != timer.endMillis || previous.boot != timer.boot
                     || previous.endElapsedMillis != timer.endElapsedMillis
-                    || previous.offsetMillis != timer.offsetMillis) {
+                    || previous.offsetMillis != timer.offsetMillis
+                    || previous.slotMinutes != timer.slotMinutes) {
                 timers.set(i, timer);
                 storage.save(timers);
             }
@@ -247,11 +252,18 @@ public final class TimerEngine {
             return;
         }
         boolean repeat = timer.kind == Timer.Kind.REPEATING;
-        long end = repeat ? ClockSchedule.next(now.wallMillis, now.zone,
-                timer.hour, timer.minute, timer.days) : timer.endMillis;
+        long end = timer.endMillis;
+        int slot = timer.slotMinutes;
+        if (repeat) {
+            ClockSchedule.Next next = ClockSchedule.nextSlot(now.wallMillis, now.zone,
+                    timer.times, timer.days);
+            end = next.millis;
+            slot = next.minutes;
+        }
         Timer next = timer.withState(end, timer.endElapsedMillis, timer.boot, repeat,
                 repeat ? now.zone.getOffset(end) : timer.offsetMillis,
-                repeat ? now.wallMillis + now.zone.getOffset(now.wallMillis) : Long.MIN_VALUE);
+                repeat ? now.wallMillis + now.zone.getOffset(now.wallMillis) : Long.MIN_VALUE,
+                slot);
         timers.set(i, next);
         storage.save(timers);
         if (repeat) restoreAlarm(next, now);
@@ -259,8 +271,8 @@ public final class TimerEngine {
         if (missed(timer.packageName, now, late)) {
             if (!repeat) return;
             // The oldest occurrence was missed, but a later one may still be due.
-            long recent = ClockSchedule.next(now.wallMillis - GRACE_MILLIS - 1, now.zone,
-                    timer.hour, timer.minute, timer.days);
+            long recent = ClockSchedule.nextSlot(now.wallMillis - GRACE_MILLIS - 1, now.zone,
+                    timer.times, timer.days).millis;
             if (recent > now.wallMillis) return;
             late = now.wallMillis - recent;
         }
@@ -328,6 +340,10 @@ public final class TimerEngine {
         save(null, TimerDraft.repeating(packageName, hour, minute, days), true);
     }
 
+    public void addRepeating(String packageName, double[] times, int days) {
+        save(null, TimerDraft.repeating(packageName, times, days), true);
+    }
+
     // A null id creates a Timer. Replacing a row retains its creation order.
     public boolean save(String id, TimerDraft draft, boolean allowConflict) {
         Time now = clock.now();
@@ -359,7 +375,7 @@ public final class TimerEngine {
 
     private static long following(Timer timer, long after, TimeZone zone) {
         return timer.kind == Timer.Kind.REPEATING
-                ? ClockSchedule.next(after, zone, timer.hour, timer.minute, timer.days)
+                ? ClockSchedule.nextSlot(after, zone, timer.times, timer.days).millis
                 : Long.MAX_VALUE;
     }
 
@@ -375,8 +391,11 @@ public final class TimerEngine {
             return timer.withState(now.wallMillis + timer.durationMillis,
                     now.elapsedMillis + timer.durationMillis, now.boot, true, timer.offsetMillis);
         }
-        long end = ClockSchedule.next(now.wallMillis, now.zone, timer.hour, timer.minute, timer.days);
-        return timer.withState(end, 0, -1, true, now.zone.getOffset(end), Long.MIN_VALUE);
+        ClockSchedule.Next next = ClockSchedule.nextSlot(now.wallMillis, now.zone,
+                timer.times, timer.days);
+        long end = next.millis;
+        return timer.withState(end, 0, -1, true, now.zone.getOffset(end), Long.MIN_VALUE,
+                next.minutes);
     }
 
     private void schedule(List<Timer> timers, int index, Timer timer, Time now) {
