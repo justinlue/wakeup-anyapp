@@ -91,6 +91,11 @@
     <string name="xiaomi_lock_steps">On the same Other permissions screen for Wakeup Assistant, allow Lock-screen display (锁屏显示). You still need to unlock a secure phone.</string>
     <string name="xiaomi_power">Xiaomi · Battery saver</string>
     <string name="xiaomi_power_steps">Open Settings → Apps → Manage apps → Wakeup Assistant → Battery saver (省电策略) and choose No restrictions (无限制). Also choose Don’t optimise under Battery optimisation.</string>
+    <string name="oppo_overlay_steps">On OPPO/ColorOS this settings page is called Float window (悬浮窗) and shows a list of apps. Find Wakeup Assistant (scroll down if needed) and tap it so it changes to Allowed (允许). Without it every scheduled Wake is blocked, especially while the screen is off.</string>
+    <string name="oppo_background">OPPO · Battery use</string>
+    <string name="oppo_background_steps">Open Settings → Apps → App management → Wakeup Assistant → Battery use (耗电管理). Turn on Allow full background behaviour (允许完全后台行为) and confirm, Allow auto-start (允许应用自启动), Allow associated start (允许应用关联启动), and Allow foreground wake (允许唤醒前台) if shown. Without these ColorOS can stop the app and its alarms when the screen is off.</string>
+    <string name="oppo_lock">OPPO · Lock-screen display</string>
+    <string name="oppo_lock_steps">Open Settings → Privacy → Permission manager → Other permissions → Lock-screen display (锁屏显示) and allow Wakeup Assistant so a Wake can appear while the phone is locked. You still need to unlock a secure phone.</string>
     <string name="copy_log">Copy event log</string>
     <string name="log_copied">Event log copied</string>
     <string name="log_empty">No events yet</string>

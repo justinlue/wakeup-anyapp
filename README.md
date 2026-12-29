@@ -82,6 +82,28 @@ before relying on a Timer; otherwise a Wake works only while the app is still
 in the foreground and is logged as **Wake blocked** once the app is in the
 background.
 
+On OPPO (ColorOS), check each switch yourself before selecting **Mark as done**.
+On a test OPPO Reno4 SE 5G (PEAM00, Android 12, ColorOS 12.1), a screen-off
+DingTalk Wake was logged as **Wake blocked** until **Float window** was allowed.
+
+- **Float window (悬浮窗)** — This is the required Display over other apps
+  permission. Tapping **Open settings** on that row opens the ColorOS
+  **悬浮窗** list. Scroll to **Wakeup Assistant**, tap it and check that it
+  changes to **允许**. You can also reach it from Settings → Apps → App
+  management → Special app access → Float window. Without it every scheduled
+  Wake is logged as **Wake blocked**, even though manual **Wake now** works.
+- **Battery use (耗电管理)** — Open Settings → Apps → App management →
+  Wakeup Assistant → Battery use. Turn on **Allow full background behaviour
+  (允许完全后台行为)** and confirm, then also turn on **Allow auto-start
+  (允许应用自启动)**, **Allow associated start (允许应用关联启动)** and
+  **Allow foreground wake (允许唤醒前台)** if shown. Without these ColorOS
+  can freeze the app and delay or drop its alarms while the screen is off.
+- **Lock-screen display (锁屏显示)** — Open Settings → Privacy → Permission
+  manager → Other permissions → Lock-screen display and allow Wakeup
+  Assistant. You still need to unlock a secure phone.
+- **Battery optimisation** — Also choose **Don’t optimise** for Wakeup
+  Assistant.
+
 Check that the banner disappears when all rows are ready. Leave **Keep Alive**
 on for the first run. It reduces the risk of vivo stopping the app.
 

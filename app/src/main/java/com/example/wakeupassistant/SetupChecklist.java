@@ -39,8 +39,10 @@ final class SetupChecklist {
         confirmations = context.getSharedPreferences("setup", Context.MODE_PRIVATE);
         String name = context.getPackageName();
         Uri app = Uri.fromParts("package", name, null);
+        boolean colorOs = isVendor("oppo") || isVendor("realme") || isVendor("oneplus");
         if (Build.VERSION.SDK_INT >= 23) {
-            items.add(new Item(R.string.overlay, R.string.overlay_steps,
+            items.add(new Item(R.string.overlay,
+                    colorOs ? R.string.oppo_overlay_steps : R.string.overlay_steps,
                     new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, app),
                     Settings.canDrawOverlays(context), null));
         }
@@ -63,7 +65,17 @@ final class SetupChecklist {
             addVivo(name);
         } else if (isVendor("xiaomi") || isVendor("redmi") || isVendor("poco")) {
             addXiaomi(context, name);
+        } else if (colorOs) {
+            addOppo(context, name);
         }
+    }
+
+    private void addOppo(Context context, String name) {
+        Intent details = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.fromParts("package", name, null));
+        manual("oppo_background", R.string.oppo_background, R.string.oppo_background_steps, details);
+        manual("oppo_lock", R.string.oppo_lock, R.string.oppo_lock_steps,
+                new Intent(Settings.ACTION_PRIVACY_SETTINGS));
     }
 
     private static boolean isVendor(String brand) {
