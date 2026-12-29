@@ -7,6 +7,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 final class TimerStorage implements TimerEngine.Storage {
@@ -32,14 +33,21 @@ final class TimerStorage implements TimerEngine.Storage {
             JSONArray rows = new JSONArray(preferences.getString(KEY, "[]"));
             for (int i = 0; i < rows.length(); i++) {
                 JSONObject row = rows.getJSONObject(i);
+                Timer.Kind kind = Timer.Kind.valueOf(
+                        row.optString("kind", Timer.Kind.COUNTDOWN.name()));
+                int hour = row.optInt("hour");
+                int minute = row.optInt("minute");
+                double[] times = parseTimes(row.optJSONArray("times"));
+                if (times == null) times = Timer.defaultTimes(kind, hour, minute);
+                int slot = row.has("slot") ? row.optInt("slot", -1)
+                        : (kind == Timer.Kind.COUNTDOWN ? -1 : hour * 60 + minute);
                 timers.add(new Timer(row.getString("id"), row.getString("package"),
                         row.getLong("duration"), row.getLong("end"), row.getLong("elapsedEnd"),
-                        row.getInt("boot"), row.getBoolean("on"),
-                        Timer.Kind.valueOf(row.optString("kind", Timer.Kind.COUNTDOWN.name())),
-                        row.optInt("hour"), row.optInt("minute"), row.optInt("days"),
+                        row.getInt("boot"), row.getBoolean("on"), kind,
+                        hour, minute, row.optInt("days"),
                         row.optString("label", ""), row.optBoolean("alert", false),
                         row.optInt("offset", Integer.MIN_VALUE),
-                        row.optLong("handledThroughLocal", Long.MIN_VALUE)));
+                        row.optLong("handledThroughLocal", Long.MIN_VALUE), times, slot));
             }
             return timers;
         } catch (JSONException e) {
@@ -47,17 +55,39 @@ final class TimerStorage implements TimerEngine.Storage {
         }
     }
 
+    private static double[] parseTimes(JSONArray array) throws JSONException {
+        if (array == null) return null;
+        double[] times = new double[Timer.SLOT_COUNT];
+        Arrays.fill(times, Double.NaN);
+        for (int i = 0; i < Math.min(array.length(), Timer.SLOT_COUNT); i++) {
+            if (array.isNull(i)) continue;
+            Object value = array.get(i);
+            if (value instanceof Number) {
+                double time = ((Number) value).doubleValue();
+                if (!Double.isNaN(time)) times[i] = time;
+            } else if ("NaN".equalsIgnoreCase(String.valueOf(value))) {
+                times[i] = Double.NaN;
+            }
+        }
+        return times;
+    }
+
     @Override public void save(List<Timer> timers) {
         JSONArray rows = new JSONArray();
         try {
             for (Timer timer : timers) {
+                JSONArray times = new JSONArray();
+                for (double time : timer.times) {
+                    times.put(Double.isNaN(time) ? "NaN" : (int) time);
+                }
                 rows.put(new JSONObject().put("id", timer.id).put("package", timer.packageName)
                         .put("duration", timer.durationMillis).put("end", timer.endMillis)
                         .put("elapsedEnd", timer.endElapsedMillis).put("boot", timer.boot)
                         .put("handledThroughLocal", timer.handledThroughLocal)
                         .put("offset", timer.offsetMillis).put("on", timer.on).put("kind", timer.kind.name())
                         .put("label", timer.label).put("alert", timer.alert)
-                        .put("hour", timer.hour).put("minute", timer.minute).put("days", timer.days));
+                        .put("hour", timer.hour).put("minute", timer.minute).put("days", timer.days)
+                        .put("slot", timer.slotMinutes).put("times", times));
             }
         } catch (JSONException e) {
             throw new IllegalStateException(e);

@@ -125,6 +125,9 @@ the Target App. Choose the Timer type, enter the time and tap **Save timer**.
 - Set a **Repeating timer** with no days. Check the validation message, select
   only today and set a time two minutes ahead. Reopen the app and check the
   selected weekday. After the Wake, check that **Next fire** is a week away.
+- Edit a **Repeating timer** and enable several of its six time slots, leaving
+  the rest unchecked (stored as NaN). Check that the list shows all enabled
+  times and that the next Fire moves through them in order on selected days.
 - Try all seven days. Check that weekday names follow the phone language and
   that the picker, chosen time and **Next fire** follow the 12/24-hour setting.
 - When upgrading from the Countdown-only version, keep an active Countdown.

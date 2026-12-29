@@ -78,17 +78,27 @@ public final class TimersActivity extends AppCompatActivity {
             long seconds = timer.durationMillis / 1000;
             return getString(R.string.duration_summary, seconds / 3600, seconds / 60 % 60, seconds % 60);
         }
-        // Format the selected clock face independently of the next date's DST adjustment.
-        java.text.DateFormat format = DateFormat.getTimeFormat(this);
-        format.setTimeZone(TimeZone.getTimeZone("UTC"));
-        String time = format.format(new Date((timer.hour * 60L + timer.minute) * 60000L));
-        if (timer.kind == Timer.Kind.ONE_TIME) return getString(R.string.once_summary, time);
+        if (timer.kind == Timer.Kind.ONE_TIME) {
+            return getString(R.string.once_summary, formatTime(timer.hour * 60 + timer.minute));
+        }
 
+        List<String> times = new ArrayList<>();
+        for (double slot : timer.times) {
+            if (!Double.isNaN(slot)) times.add(formatTime((int) slot));
+        }
+        String time = TextUtils.join(getString(R.string.time_separator), times);
         List<String> days = new ArrayList<>();
         for (Weekday day : Weekday.localOrder()) {
             if ((timer.days & day.bit) != 0) days.add(day.shortName);
         }
         return getString(R.string.repeat_summary, time, TextUtils.join(getString(R.string.weekday_separator), days));
+    }
+
+    // Format the selected clock face independently of the next date's DST adjustment.
+    private String formatTime(int minutes) {
+        java.text.DateFormat format = DateFormat.getTimeFormat(this);
+        format.setTimeZone(TimeZone.getTimeZone("UTC"));
+        return format.format(new Date(minutes * 60000L));
     }
 
     private String nextFire(long millis) {
