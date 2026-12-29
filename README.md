@@ -65,13 +65,19 @@ switch yourself before selecting **Mark as done**.
 - **Autostart** — In **Settings → Apps → Manage apps → Wakeup Assistant**
   turn on Autostart, or use **Security → Permission settings → Autostart**.
 - **Background pop-ups** — In **Settings → Apps → Manage apps → Wakeup
-  Assistant → Permissions** (or **Security → Permission settings**), allow
-  background pop-ups. Without it the Wake screen appears and lights the
-  display, but opening the Target App is silently blocked.
-- **Lock-screen display** — In the same Permissions screen, allow display on
-  the lock screen. You still need to unlock a secure phone.
+  Assistant → Permissions** (or **Security → Permission settings**), expand
+  **Other permissions** and allow background pop-ups. Without it a scheduled
+  Wake is blocked. The first scheduled Wake may also show a MIUI prompt asking
+  whether Wakeup Assistant may open the app: choose **Always allow**.
+- **Lock-screen display** — On the same **Other permissions** screen, allow
+  display on the lock screen. You still need to unlock a secure phone.
 - **Battery saver** — In **Settings → Apps → Manage apps → Wakeup Assistant →
-  Battery saver**, choose **No restrictions**.
+  Battery saver**, choose **No restrictions**. Also mark Battery optimisation
+  as **Don’t optimise**.
+
+After updating the app on a Xiaomi phone, MIUI can reset **Display over other
+apps**. Reopen **Setup and log** and make sure it still shows **Ready** before
+relying on a Timer.
 
 Check that the banner disappears when all rows are ready. Leave **Keep Alive**
 on for the first run. It reduces the risk of vivo stopping the app.

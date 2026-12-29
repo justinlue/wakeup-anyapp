@@ -81,13 +81,13 @@
     <string name="vivo_power">vivo · Background power use</string>
     <string name="vivo_power_steps">Open Settings → Apps → App management → Wakeup Assistant → Battery → Background power consumption management (后台耗电管理) and choose Allow background power use (允许后台耗电). Battery optimisation alone does not stop vivo from freezing the app while the screen is off, so alarms arrive late.</string>
     <string name="xiaomi_start">Xiaomi · Autostart</string>
-    <string name="xiaomi_start_steps">Open Settings → Apps → Manage apps → Wakeup Assistant and turn on Autostart, or use Security → Permission settings → Autostart.</string>
+    <string name="xiaomi_start_steps">Open Settings → Apps → Manage apps → Wakeup Assistant and turn on Autostart (自启动), or use Security → Permission settings → Autostart.</string>
     <string name="xiaomi_popup">Xiaomi · Background pop-ups</string>
-    <string name="xiaomi_popup_steps">Open Settings → Apps → Manage apps → Wakeup Assistant → Permissions (or Security → Permission settings) and allow the background pop-up permission. It is separate from Display over other apps and, when off, blocks a scheduled Wake even though the screen still turns on.</string>
+    <string name="xiaomi_popup_steps">Open Settings → Apps → Manage apps → Wakeup Assistant → Permissions, expand Other permissions and allow Background pop-ups (后台弹出界面). It is separate from Display over other apps and, when off, blocks a scheduled Wake even though the screen still turns on. The first scheduled Wake may also show a MIUI prompt asking whether Wakeup Assistant may open the app: choose Always allow (始终允许).</string>
     <string name="xiaomi_lock">Xiaomi · Lock-screen display</string>
-    <string name="xiaomi_lock_steps">In the same Permissions screen for Wakeup Assistant, allow display on the lock screen. You still need to unlock a secure phone.</string>
+    <string name="xiaomi_lock_steps">On the same Other permissions screen for Wakeup Assistant, allow Lock-screen display (锁屏显示). You still need to unlock a secure phone.</string>
     <string name="xiaomi_power">Xiaomi · Battery saver</string>
-    <string name="xiaomi_power_steps">Open Settings → Apps → Manage apps → Wakeup Assistant → Battery saver and choose No restrictions.</string>
+    <string name="xiaomi_power_steps">Open Settings → Apps → Manage apps → Wakeup Assistant → Battery saver (省电策略) and choose No restrictions (无限制). Also choose Don’t optimise under Battery optimisation.</string>
     <string name="copy_log">Copy event log</string>
     <string name="log_copied">Event log copied</string>
     <string name="log_empty">No events yet</string>
