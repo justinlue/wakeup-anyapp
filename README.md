@@ -76,8 +76,11 @@ switch yourself before selecting **Mark as done**.
   as **Don’t optimise**.
 
 After updating the app on a Xiaomi phone, MIUI can reset **Display over other
-apps**. Reopen **Setup and log** and make sure it still shows **Ready** before
-relying on a Timer.
+apps**, **Background pop-ups**, **Lock-screen display**, **Autostart** and
+**Battery saver**. Reopen **Setup and log** and re-check those permissions
+before relying on a Timer; otherwise a Wake works only while the app is still
+in the foreground and is logged as **Wake blocked** once the app is in the
+background.
 
 Check that the banner disappears when all rows are ready. Leave **Keep Alive**
 on for the first run. It reduces the risk of vivo stopping the app.
