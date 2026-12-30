@@ -7,7 +7,6 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 final class TimerStorage implements TimerEngine.Storage {
@@ -37,8 +36,7 @@ final class TimerStorage implements TimerEngine.Storage {
                         row.optString("kind", Timer.Kind.COUNTDOWN.name()));
                 int hour = row.optInt("hour");
                 int minute = row.optInt("minute");
-                double[] times = parseTimes(row.optJSONArray("times"));
-                if (times == null) times = Timer.defaultTimes(kind, hour, minute);
+                TimeRange[] ranges = readRanges(row, kind, hour, minute);
                 int slot = row.has("slot") ? row.optInt("slot", -1)
                         : (kind == Timer.Kind.COUNTDOWN ? -1 : hour * 60 + minute);
                 timers.add(new Timer(row.getString("id"), row.getString("package"),
@@ -47,7 +45,7 @@ final class TimerStorage implements TimerEngine.Storage {
                         hour, minute, row.optInt("days"),
                         row.optString("label", ""), row.optBoolean("alert", false),
                         row.optInt("offset", Integer.MIN_VALUE),
-                        row.optLong("handledThroughLocal", Long.MIN_VALUE), times, slot));
+                        row.optLong("handledThroughLocal", Long.MIN_VALUE), ranges, slot));
             }
             return timers;
         } catch (JSONException e) {
@@ -55,30 +53,39 @@ final class TimerStorage implements TimerEngine.Storage {
         }
     }
 
-    private static double[] parseTimes(JSONArray array) throws JSONException {
-        if (array == null) return null;
-        double[] times = new double[Timer.SLOT_COUNT];
-        Arrays.fill(times, Double.NaN);
-        for (int i = 0; i < Math.min(array.length(), Timer.SLOT_COUNT); i++) {
-            if (array.isNull(i)) continue;
-            Object value = array.get(i);
-            if (value instanceof Number) {
-                double time = ((Number) value).doubleValue();
-                if (!Double.isNaN(time)) times[i] = time;
-            } else if ("NaN".equalsIgnoreCase(String.valueOf(value))) {
-                times[i] = Double.NaN;
+    private static TimeRange[] readRanges(JSONObject row, Timer.Kind kind, int hour, int minute)
+            throws JSONException {
+        JSONArray saved = row.optJSONArray("ranges");
+        if (saved != null) {
+            TimeRange[] ranges = new TimeRange[saved.length()];
+            for (int i = 0; i < ranges.length; i++) {
+                JSONObject range = saved.getJSONObject(i);
+                ranges[i] = new TimeRange(range.getInt("start"), range.getInt("end"),
+                        range.getInt("count"));
             }
+            return Timer.orderedRanges(ranges);
         }
-        return times;
+
+        // Before multiple times, clock Timers stored only hour and minute.
+        JSONArray times = row.optJSONArray("times");
+        if (times == null) return Timer.defaultRanges(kind, hour, minute);
+        TimeRange[] ranges = new TimeRange[Math.min(times.length(), Timer.SLOT_COUNT)];
+        for (int i = 0; i < ranges.length; i++) {
+            Object value = times.get(i);
+            // Disabled rows were saved as "NaN" or null.
+            if (value instanceof Number) ranges[i] = TimeRange.fixed(((Number) value).intValue());
+        }
+        return Timer.orderedRanges(ranges);
     }
 
     @Override public void save(List<Timer> timers) {
         JSONArray rows = new JSONArray();
         try {
             for (Timer timer : timers) {
-                JSONArray times = new JSONArray();
-                for (double time : timer.times) {
-                    times.put(Double.isNaN(time) ? "NaN" : (int) time);
+                JSONArray ranges = new JSONArray();
+                for (TimeRange range : timer.ranges) {
+                    ranges.put(new JSONObject().put("start", range.start).put("end", range.end)
+                            .put("count", range.count));
                 }
                 rows.put(new JSONObject().put("id", timer.id).put("package", timer.packageName)
                         .put("duration", timer.durationMillis).put("end", timer.endMillis)
@@ -87,7 +94,7 @@ final class TimerStorage implements TimerEngine.Storage {
                         .put("offset", timer.offsetMillis).put("on", timer.on).put("kind", timer.kind.name())
                         .put("label", timer.label).put("alert", timer.alert)
                         .put("hour", timer.hour).put("minute", timer.minute).put("days", timer.days)
-                        .put("slot", timer.slotMinutes).put("times", times));
+                        .put("slot", timer.slotMinutes).put("ranges", ranges));
             }
         } catch (JSONException e) {
             throw new IllegalStateException(e);

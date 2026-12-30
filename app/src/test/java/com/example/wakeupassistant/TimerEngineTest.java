@@ -481,8 +481,9 @@ public class TimerEngineTest {
     @Test public void repeatingFiresAtAllSixClockTimesEveryChosenDay() {
         TimeZone utc = TimeZone.getTimeZone("UTC");
         now = new TimerEngine.Time(0, 0, 1, utc); // Thursday
-        double[] times = {9 * 60, 11 * 60 + 3, 13 * 60 + 24,
-                15 * 60 + 7, 16 * 60 + 20, 19 * 60 + 30};
+        TimeRange[] times = {TimeRange.fixed(9 * 60), TimeRange.fixed(11 * 60 + 3),
+                TimeRange.fixed(13 * 60 + 24), TimeRange.fixed(15 * 60 + 7),
+                TimeRange.fixed(16 * 60 + 20), TimeRange.fixed(19 * 60 + 30)};
         engine.addRepeating("maps", times, 127);
         String id = engine.timers().get(0).id;
         long[] fires = {32400000L, 39780000L, 48240000L, 54420000L, 58800000L, 70200000L};
@@ -496,16 +497,18 @@ public class TimerEngineTest {
         assertEquals(32400000L + 86400000L, engine.timers().get(0).endMillis);
     }
 
-    @Test public void disabledSlotsAreNaNAndAreNeverScheduled() {
+    @Test public void onlyEnabledRangesAreSavedAndTheyFireInStartOrder() {
         TimeZone utc = TimeZone.getTimeZone("UTC");
         now = new TimerEngine.Time(0, 0, 1, utc);
-        double[] times = {Double.NaN, 9 * 60, Double.NaN, Double.NaN, 11 * 60 + 3, Double.NaN};
-        engine.addRepeating("maps", times, 127);
+        TimeRange[] ranges = {null, TimeRange.fixed(11 * 60 + 3), null, null,
+                TimeRange.fixed(9 * 60), null};
+        engine.addRepeating("maps", ranges, 127);
         Timer timer = engine.timers().get(0);
-        assertTrue(Double.isNaN(timer.times[0]));
-        assertEquals(9 * 60, timer.times[1], 0);
-        assertTrue(Double.isNaN(timer.times[2]));
-        assertEquals(11 * 60 + 3, timer.times[4], 0);
+        assertEquals(2, timer.ranges.length);
+        assertEquals(9 * 60, timer.ranges[0].start);
+        assertEquals(9 * 60, timer.ranges[0].end);
+        assertEquals(1, timer.ranges[0].count);
+        assertEquals(11 * 60 + 3, timer.ranges[1].start);
         assertEquals(32400000L, timer.endMillis);
         now = new TimerEngine.Time(32400000L, 0, 1, utc);
         engine.fire(timer.id, 32400000L);
@@ -518,7 +521,7 @@ public class TimerEngineTest {
     @Test public void repeatingTimesFollowSelectedWeekdaysInChronologicalOrder() {
         TimeZone utc = TimeZone.getTimeZone("UTC");
         now = new TimerEngine.Time(0, 0, 1, utc); // Thursday
-        double[] times = {9 * 60, 11 * 60 + 3};
+        TimeRange[] times = {TimeRange.fixed(9 * 60), TimeRange.fixed(11 * 60 + 3)};
         engine.addRepeating("maps", times, 2); // Monday only
         Timer timer = engine.timers().get(0);
         assertEquals(378000000L, timer.endMillis); // Monday 09:00
@@ -532,15 +535,18 @@ public class TimerEngineTest {
 
     @Test public void invalidRepeatingTimeSlotsAreRefused() {
         assertThrows(IllegalArgumentException.class, () ->
-                engine.addRepeating("maps", new double[]{Double.NaN, Double.NaN}, 127));
+                engine.addRepeating("maps", new TimeRange[]{null, null}, 127));
         assertThrows(IllegalArgumentException.class, () ->
-                engine.addRepeating("maps", new double[]{9 * 60, Double.NaN}, 0));
+                engine.addRepeating("maps", new TimeRange[]{TimeRange.fixed(9 * 60), null}, 0));
         assertThrows(IllegalArgumentException.class, () ->
-                engine.addRepeating("maps", new double[]{24 * 60}, 127));
+                engine.addRepeating("maps", new TimeRange[]{TimeRange.fixed(24 * 60)}, 127));
         assertThrows(IllegalArgumentException.class, () ->
-                engine.addRepeating("maps", new double[]{-1}, 127));
+                engine.addRepeating("maps", new TimeRange[]{TimeRange.fixed(-1)}, 127));
         assertThrows(IllegalArgumentException.class, () ->
-                engine.addRepeating("maps", new double[]{1, 2, 3, 4, 5, 6, 7}, 127));
+                engine.addRepeating("maps", new TimeRange[]{
+                        TimeRange.fixed(1), TimeRange.fixed(2), TimeRange.fixed(3),
+                        TimeRange.fixed(4), TimeRange.fixed(5), TimeRange.fixed(6),
+                        TimeRange.fixed(7)}, 127));
         assertTrue(engine.timers().isEmpty());
         assertTrue(scheduled.isEmpty());
     }
@@ -549,15 +555,15 @@ public class TimerEngineTest {
         TimerEngine start = at(0, "UTC"); // Thursday
         start.addRepeating("notes", 11, 0, 127);
         assertFalse(start.save(null, TimerDraft.repeating("maps",
-                new double[]{9 * 60, 11 * 60}, 127), false));
+                new TimeRange[]{TimeRange.fixed(9 * 60), TimeRange.fixed(11 * 60)}, 127), false));
         assertTrue(start.save(null, TimerDraft.repeating("maps",
-                new double[]{9 * 60, 11 * 60}, 127), true));
+                new TimeRange[]{TimeRange.fixed(9 * 60), TimeRange.fixed(11 * 60)}, 127), true));
     }
 
     @Test public void missedEarlierSlotStillFiresAnotherSlotWithinTheGraceWindow() {
         TimeZone utc = TimeZone.getTimeZone("UTC");
         now = new TimerEngine.Time(0, 0, 1, utc);
-        double[] times = {9 * 60, 9 * 60 + 5};
+        TimeRange[] times = {TimeRange.fixed(9 * 60), TimeRange.fixed(9 * 60 + 5)};
         engine.addRepeating("maps", times, 127);
         String id = engine.timers().get(0).id;
         now = new TimerEngine.Time(32760000L, 0, 2, utc); // 09:06, second slot 60s late

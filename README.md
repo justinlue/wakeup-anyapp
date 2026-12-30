@@ -95,6 +95,20 @@ on for the first run. It reduces the risk of vivo stopping the app.
 - Repeat in light and dark mode. Check that the search field and buttons stay
   clear of the system bars and keyboard.
 
+### Updating over saved Timers
+
+- On the previous version, save a labelled Repeating Timer with **Vibrate
+  and sound**, selected weekdays, a past time and a future time entered twice.
+  Leave some rows unchecked. Note **Next fire**. Also save an off Timer,
+  a One-time Timer and an active Countdown.
+- Update in place without clearing data. Check each Target App, on/off state,
+  label, alert and weekday selection. The repeating times should appear in
+  order, with the duplicate shown once. Check that **Next fire** is unchanged
+  and that each active Timer Fires once at its pending time. Reopen and
+  verify the settings again.
+- Repeat the update from a version with only one clock time per Timer.
+  Check that its Repeating Timer keeps that time and its next Fire.
+
 ### Managing Timers
 
 From **Timers**, tap **Choose app to wake**, then **Add timer** next to
@@ -126,7 +140,7 @@ the Target App. Choose the Timer type, enter the time and tap **Save timer**.
   only today and set a time two minutes ahead. Reopen the app and check the
   selected weekday. After the Wake, check that **Next fire** is a week away.
 - Edit a **Repeating timer** and enable several of its six time slots, leaving
-  the rest unchecked (stored as NaN). Check that the list shows all enabled
+  the rest unchecked. Check that the list shows all enabled
   times and that the next Fire moves through them in order on selected days.
 - Try all seven days. Check that weekday names follow the phone language and
   that the picker, chosen time and **Next fire** follow the 12/24-hour setting.

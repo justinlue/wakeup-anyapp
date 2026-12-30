@@ -64,11 +64,10 @@ public final class EditTimerActivity extends AppCompatActivity {
                         slotMinutes[0] = timer.hour * 60 + timer.minute;
                     } else {
                         for (int i = 0; i < Timer.SLOT_COUNT; i++) {
-                            double time = timer.times[i];
-                            slotOn[i] = !Double.isNaN(time);
-                            if (slotOn[i]) slotMinutes[i] = (int) time;
+                            slotOn[i] = i < timer.ranges.length;
+                            if (slotOn[i]) slotMinutes[i] = timer.ranges[i].start;
                         }
-                        int first = Timer.firstSlot(timer.times);
+                        int first = Timer.firstSlot(timer.ranges);
                         if (first >= 0) {
                             binding.time.setCurrentHour(first / 60);
                             binding.time.setCurrentMinute(first % 60);
@@ -208,17 +207,17 @@ public final class EditTimerActivity extends AppCompatActivity {
             int hours = countdown ? number(binding.hours) : binding.time.getCurrentHour();
             int minutes = countdown ? number(binding.minutes) : binding.time.getCurrentMinute();
             int seconds = countdown ? number(binding.seconds) : 0;
-            double[] times = null;
+            TimeRange[] ranges = null;
             if (repeating) {
                 if (selectedDays() == 0) {
                     binding.message.setText(R.string.choose_days);
                     return;
                 }
-                times = new double[Timer.SLOT_COUNT];
+                ranges = new TimeRange[Timer.SLOT_COUNT];
                 boolean any = false;
                 for (int i = 0; i < Timer.SLOT_COUNT; i++) {
                     boolean on = slotEnabled[i] != null && slotEnabled[i].isChecked();
-                    times[i] = on ? slotMinutes[i] : Double.NaN;
+                    if (on) ranges[i] = TimeRange.fixed(slotMinutes[i]);
                     any |= on;
                 }
                 if (!any) {
@@ -227,7 +226,7 @@ public final class EditTimerActivity extends AppCompatActivity {
                 }
             }
             TimerDraft draft = countdown ? TimerDraft.countdown(target, hours, minutes, seconds)
-                    : repeating ? TimerDraft.repeating(target, times, selectedDays())
+                    : repeating ? TimerDraft.repeating(target, ranges, selectedDays())
                     : TimerDraft.oneTime(target, hours, minutes);
             draft.options(binding.label.getText().toString(), binding.alert.isChecked());
             if (!SetupChecklist.requireExactAlarms(this, R.string.need_alarms)) {

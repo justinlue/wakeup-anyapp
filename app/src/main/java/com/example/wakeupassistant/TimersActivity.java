@@ -83,8 +83,8 @@ public final class TimersActivity extends AppCompatActivity {
         }
 
         List<String> times = new ArrayList<>();
-        for (double slot : timer.times) {
-            if (!Double.isNaN(slot)) times.add(formatTime((int) slot));
+        for (TimeRange range : timer.ranges) {
+            times.add(formatTime(range.start));
         }
         String time = TextUtils.join(getString(R.string.time_separator), times);
         List<String> days = new ArrayList<>();

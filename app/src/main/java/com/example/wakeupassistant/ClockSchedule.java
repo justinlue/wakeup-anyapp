@@ -19,22 +19,11 @@ final class ClockSchedule {
         if (hour < 0 || hour > 23 || minute < 0 || minute > 59) {
             throw new IllegalArgumentException("Invalid clock time");
         }
-        double[] times = new double[Timer.SLOT_COUNT];
-        java.util.Arrays.fill(times, Double.NaN);
-        times[0] = hour * 60 + minute;
-        return nextSlot(after, zone, times, days).millis;
+        return nextSlot(after, zone, new TimeRange[]{TimeRange.fixed(hour * 60 + minute)}, days).millis;
     }
 
-    static Next nextSlot(long after, TimeZone zone, double[] times, int days) {
-        if (Timer.activeSlotCount(times) == 0) {
-            throw new IllegalArgumentException("No clock times");
-        }
-        for (double time : times) {
-            if (Double.isNaN(time)) continue;
-            if (time != Math.floor(time) || time < 0 || time >= 24 * 60) {
-                throw new IllegalArgumentException("Invalid clock time");
-            }
-        }
+    static Next nextSlot(long after, TimeZone zone, TimeRange[] ranges, int days) {
+        if (ranges.length == 0) throw new IllegalArgumentException("No clock times");
         // Keep the chosen date and time separate from clock changes while stepping by day.
         Calendar local = new GregorianCalendar(TimeZone.getTimeZone("UTC"));
         local.setTimeInMillis(after + zone.getOffset(after));
@@ -48,9 +37,8 @@ final class ClockSchedule {
                 long dayStart = local.getTimeInMillis();
                 long best = Long.MAX_VALUE;
                 int bestMinutes = -1;
-                for (double time : times) {
-                    if (Double.isNaN(time)) continue;
-                    int minutes = (int) time;
+                for (TimeRange range : ranges) {
+                    int minutes = range.start;
                     long candidate = resolve(dayStart + minutes * 60000L, zone);
                     if (candidate > after && candidate < best) {
                         best = candidate;
