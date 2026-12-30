@@ -28,16 +28,25 @@ final class DailyPicks {
         return null;
     }
 
+    static DailyPicks start(Timer timer, long after, TimeZone zone, Random random) {
+        ClockSchedule.Next first = ClockSchedule.nextSlot(after, zone, timer.ranges, timer.days, true);
+        return sample(timer, first, zone, random);
+    }
+
     static DailyPicks pick(Timer timer, long after, TimeZone zone, Random random) {
         ClockSchedule.Next first = ClockSchedule.nextSlot(after, zone, timer.ranges, timer.days);
+        return sample(timer, first, zone, random);
+    }
+
+    private static DailyPicks sample(Timer timer, ClockSchedule.Next first, TimeZone zone, Random random) {
         long day = ClockSchedule.chosenLocalTime(0, first.millis + zone.getOffset(first.millis));
         int[] minutes = new int[1440];
         int size = 0;
         for (TimeRange range : timer.ranges) {
-            if (range.start < first.minutes) continue;
+            if (range.end < first.minutes) continue;
             // Sample without replacement. Each remaining minute has equal odds.
             int needed = range.count;
-            for (int minute = range.start; needed > 0; minute++) {
+            for (int minute = Math.max(range.start, first.minutes); needed > 0; minute++) {
                 int available = range.end - minute + 1;
                 if (needed == available || random.nextInt(available) < needed) {
                     minutes[size++] = minute;
