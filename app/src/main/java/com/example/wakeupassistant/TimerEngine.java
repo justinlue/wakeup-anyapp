@@ -1,5 +1,7 @@
 package com.example.wakeupassistant;
 
+import java.util.BitSet;
+import java.util.Calendar;
 import java.util.List;
 import java.util.Random;
 import java.util.TimeZone;
@@ -373,26 +375,58 @@ public final class TimerEngine {
     }
 
     private static boolean conflicts(Timer candidate, List<Timer> timers, Time now) {
-        long limit = now.wallMillis + 7 * 86400000L;
-        java.util.Set<Long> times = new java.util.HashSet<>();
-        for (long at = candidate.endMillis; at <= limit; at = following(candidate, at, now.zone)) {
-            times.add(at);
-        }
+        BitSet times = possibleMinutes(candidate, now);
         for (Timer timer : timers) {
             if (!timer.on || timer.id.equals(candidate.id)) continue;
-            long at = timer.endMillis;
-            if (at <= now.wallMillis) at = following(timer, now.wallMillis, now.zone);
-            for (; at <= limit; at = following(timer, at, now.zone)) {
-                if (times.contains(at)) return true;
-            }
+            if (times.intersects(possibleMinutes(timer, now))) return true;
         }
         return false;
     }
 
-    private static long following(Timer timer, long after, TimeZone zone) {
-        return timer.kind == Timer.Kind.REPEATING
-                ? ClockSchedule.nextSlot(after, zone, timer.ranges, timer.days).millis
-                : Long.MAX_VALUE;
+    private static BitSet possibleMinutes(Timer timer, Time now) {
+        long limit = now.wallMillis + 7 * 86400000L;
+        BitSet minutes = new BitSet();
+        if (timer.kind != Timer.Kind.REPEATING) {
+            if (timer.endMillis > now.wallMillis && timer.endMillis <= limit) {
+                minutes.set(clockMinute(timer.endMillis, now));
+            }
+            return minutes;
+        }
+
+        // Step through local dates, then resolve each possible minute as the scheduler does.
+        Calendar day = Calendar.getInstance(TimeZone.getTimeZone("UTC"));
+        day.setTimeInMillis(ClockSchedule.chosenLocalTime(0,
+                now.wallMillis + now.zone.getOffset(now.wallMillis)));
+        long last = limit + now.zone.getOffset(limit);
+        for (; day.getTimeInMillis() <= last; day.add(Calendar.DATE, 1)) {
+            if ((timer.days & Weekday.bit(day.get(Calendar.DAY_OF_WEEK))) == 0) continue;
+            for (TimeRange range : timer.ranges) {
+                if (!rangePending(timer.picks, day.getTimeInMillis(), range)) continue;
+                for (int minute = range.start; minute <= range.end; minute++) {
+                    long at = ClockSchedule.resolve(day.getTimeInMillis() + minute * 60000L, now.zone);
+                    if (at > now.wallMillis && at <= limit) {
+                        minutes.set(clockMinute(at, now));
+                    }
+                }
+            }
+        }
+        return minutes;
+    }
+
+    // Picks tell us which ranges were skipped or completed. A pending range
+    // contributes every possible future minute, regardless of its random draws.
+    private static boolean rangePending(DailyPicks picks, long day, TimeRange range) {
+        if (picks == null || day > picks.day) return true;
+        if (day < picks.day) return false;
+        for (int i = picks.index; i < picks.minutes.length; i++) {
+            if (picks.minutes[i] >= range.start) return picks.minutes[i] <= range.end;
+        }
+        return false;
+    }
+
+    // Countdowns can end between minute boundaries, as can the time of saving.
+    private static int clockMinute(long at, Time now) {
+        return (int) (at / 60000L - now.wallMillis / 60000L);
     }
 
     private static int indexOf(List<Timer> timers, String id) {

@@ -32,7 +32,7 @@
     <string name="edit_for">Edit timer for %1$s</string>
     <string name="toggle_timer">Switch timer for %1$s on or off</string>
     <string name="switch_denied">Allow alarms and reminders in Settings to switch on this timer.</string>
-    <string name="conflict_warning">Another timer will fire at the same time within the next seven days. Only the newest timer’s app will stay in front.</string>
+    <string name="conflict_warning">These timers may fire in the same minute within the next seven days. One app may cover the other.</string>
     <string name="save_anyway">Save anyway</string>
     <string name="timer_for">Timer for %1$s</string>
     <string name="add_timer">Add timer</string>
