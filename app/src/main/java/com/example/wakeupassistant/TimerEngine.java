@@ -442,7 +442,7 @@ public final class TimerEngine {
                     now.elapsedMillis + timer.durationMillis, now.boot, true, timer.offsetMillis);
         }
         if (timer.kind == Timer.Kind.REPEATING) {
-            return timer.withPicks(DailyPicks.pick(timer, now.wallMillis, now.zone, random),
+            return timer.withPicks(DailyPicks.start(timer, now.wallMillis, now.zone, random),
                     now.zone, Long.MIN_VALUE);
         }
         ClockSchedule.Next next = ClockSchedule.nextSlot(now.wallMillis, now.zone,

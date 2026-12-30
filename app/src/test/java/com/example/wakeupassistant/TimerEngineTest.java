@@ -503,6 +503,92 @@ public class TimerEngineTest {
         assertEquals(10, seen.size());
     }
 
+    private final TimeZone utcZone = TimeZone.getTimeZone("UTC");
+    private final TimeRange evening = new TimeRange(1111, 1120, 3); // 18:31–18:40
+
+    private TimerEngine reopen(long seed) {
+        return new TimerEngine(clock, storage, alarms, wakes::add, log,
+                (target, reason) -> {}, new java.util.Random(seed));
+    }
+
+    private void fireThree(TimerEngine timers, String id, int lastMinute) {
+        int before = wakes.size();
+        for (int i = 0; i < 3; i++) {
+            long fire = scheduled.get(id);
+            assertTrue(fire > now.wallMillis && fire <= lastMinute * 60000L);
+            now = new TimerEngine.Time(fire, 0, 1, utcZone);
+            timers.fire(id, fire);
+        }
+        assertEquals(before + 3, wakes.size());
+    }
+
+    @Test public void savingAt1835FitsThreeFiresIntoTheFiveRemainingMinutes() {
+        now = new TimerEngine.Time(1115 * 60000L, 0, 1, utcZone);
+        TimerEngine timers = reopen(42);
+        timers.addRepeating("maps", new TimeRange[]{evening}, 127);
+        String id = timers.timers().get(0).id;
+        fireThree(timers, id, 1120);
+        assertTrue(scheduled.get(id) > 86400000L);
+    }
+
+    @Test public void savingAt1839SkipsTodayEvenAfterReopeningAndFiresThreeTimesNextThursday() {
+        now = new TimerEngine.Time(1119 * 60000L, 0, 1, utcZone);
+        TimerEngine timers = reopen(3);
+        timers.addRepeating("maps", new TimeRange[]{evening}, 16); // Thursday only
+        String id = timers.timers().get(0).id;
+        long next = scheduled.get(id);
+        assertTrue(next >= (7 * 1440 + 1111) * 60000L);
+        timers = reopen(4);
+        timers.restore();
+        assertEquals(next, scheduled.get(id).longValue());
+        fireThree(timers, id, 7 * 1440 + 1120);
+        assertTrue(scheduled.get(id) >= 14 * 86400000L);
+    }
+
+    @Test public void skippingOneRangeStillLeavesTheLaterRangeToday() {
+        now = new TimerEngine.Time(1119 * 60000L, 0, 1, utcZone);
+        TimerEngine timers = reopen(3);
+        timers.addRepeating("maps", new TimeRange[]{evening, TimeRange.fixed(1140)}, 127);
+        String id = timers.timers().get(0).id;
+        assertEquals(Long.valueOf(1140 * 60000L), scheduled.get(id));
+        now = new TimerEngine.Time(1140 * 60000L, 0, 1, utcZone);
+        timers.fire(id, now.wallMillis);
+        assertEquals(1, wakes.size());
+    }
+
+    @Test public void switchingOnPartwayThroughTheRangeRestartsTheWholeCountIfItFits() {
+        now = new TimerEngine.Time(0, 0, 1, utcZone);
+        TimerEngine timers = reopen(3);
+        timers.addRepeating("maps", new TimeRange[]{evening}, 127);
+        String id = timers.timers().get(0).id;
+        timers.setOn(id, false);
+        now = new TimerEngine.Time(1117 * 60000L, 0, 1, utcZone);
+        timers.setOn(id, true);
+        fireThree(timers, id, 1120);
+        assertTrue(scheduled.get(id) > 86400000L);
+    }
+
+    @Test public void reopeningKeepsTheNextFireAndOnlySavingTheLabelRestartsTodaysCount() {
+        now = new TimerEngine.Time(0, 0, 1, utcZone);
+        TimerEngine timers = reopen(3);
+        TimerDraft draft = TimerDraft.repeating("maps", new TimeRange[]{evening}, 127);
+        timers.save(null, draft, true);
+        String id = timers.timers().get(0).id;
+        fireThree(timers, id, 1115); // This seed finishes with five minutes still available.
+        long next = scheduled.get(id);
+        assertTrue(next > 86400000L);
+        timers = reopen(4);
+        timers.restore();
+        assertEquals(next, scheduled.get(id).longValue());
+        timers.save(id, draft.options("Evening", false), true);
+        long today = scheduled.get(id);
+        timers = reopen(5);
+        timers.restore();
+        assertEquals(today, scheduled.get(id).longValue());
+        fireThree(timers, id, 1120);
+        assertTrue(scheduled.get(id) > 86400000L);
+    }
+
     @Test public void fullRangeAlertsAtEveryMinuteAndFixedRangeIgnoresCount() {
         TimeZone utc = TimeZone.getTimeZone("UTC");
         now = new TimerEngine.Time(0, 0, 1, utc);

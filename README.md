@@ -152,6 +152,13 @@ the Target App. Choose the Timer type, enter the time and tap **Save timer**.
   and sound**. Check the list shows **18:31–18:40 ×3** and an exact **Next
   fire**. Check the Event Log for three distinct minutes in that range and
   listen for an alert at each one. The next Fire should advance after each.
+- At 18:35, save 18:31–18:40 with count 3 and all days selected. Reopen
+  the app and check **Next fire** stays the same. Expect three Fires from
+  18:36 through 18:40. Reopen after the third and check tomorrow is next.
+  Switching on or saving even a label change starts the count again.
+- At 18:39, try the same range with a second row set to 19:00. Check
+  **Next fire** stays at 19:00 today after reopening. The first range
+  should resume with all three Fires tomorrow.
 - Try a blank count for one random Fire. Make both ends equal after entering
   a count of 3. The count should grey out, the list should show only that
   time, and the Timer should Fire once.

@@ -23,6 +23,11 @@ final class ClockSchedule {
     }
 
     static Next nextSlot(long after, TimeZone zone, TimeRange[] ranges, int days) {
+        return nextSlot(after, zone, ranges, days, false);
+    }
+
+    static Next nextSlot(long after, TimeZone zone, TimeRange[] ranges, int days,
+                         boolean allowPartialRange) {
         if (ranges.length == 0) throw new IllegalArgumentException("No clock times");
         // Keep the chosen date and time separate from clock changes while stepping by day.
         Calendar local = new GregorianCalendar(TimeZone.getTimeZone("UTC"));
@@ -40,6 +45,12 @@ final class ClockSchedule {
                 for (TimeRange range : ranges) {
                     int minutes = range.start;
                     long candidate = resolve(dayStart + minutes * 60000L, zone);
+                    if (allowPartialRange) {
+                        while (candidate <= after && range.end - minutes >= range.count) {
+                            minutes++;
+                            candidate = resolve(dayStart + minutes * 60000L, zone);
+                        }
+                    }
                     if (candidate > after && candidate < best) {
                         best = candidate;
                         bestMinutes = minutes;
