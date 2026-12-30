@@ -2,6 +2,7 @@ package com.example.wakeupassistant;
 
 import java.util.BitSet;
 import java.util.Calendar;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Random;
 import java.util.TimeZone;
@@ -236,20 +237,20 @@ public final class TimerEngine {
             return;
         } else {
             long end = ClockSchedule.localOccurrence(timer, now.zone);
-            int slot = timer.slotMinutes;
+            int minuteOfDay = timer.pendingMinute;
             if (end > now.wallMillis) {
                 // A rollback can make an earlier local date eligible again.
-                ClockSchedule.Next candidate = ClockSchedule.nextSlot(now.wallMillis,
+                ClockSchedule.Next candidate = ClockSchedule.nextTime(now.wallMillis,
                         now.zone, timer.ranges, timer.days);
                 long local = candidate.millis + now.zone.getOffset(candidate.millis);
                 if (ClockSchedule.chosenLocalTime(candidate.minutes, local)
                         > timer.handledThroughLocal) {
                     end = candidate.millis;
-                    slot = candidate.minutes;
+                    minuteOfDay = candidate.minutes;
                 }
             }
             timer = timer.withState(end, 0, -1, true, now.zone.getOffset(end),
-                    timer.handledThroughLocal, slot);
+                    timer.handledThroughLocal, minuteOfDay);
         }
         long late = now.wallMillis - timer.endMillis;
         if (late < 0) {
@@ -257,7 +258,7 @@ public final class TimerEngine {
             if (previous.endMillis != timer.endMillis || previous.boot != timer.boot
                     || previous.endElapsedMillis != timer.endElapsedMillis
                     || previous.offsetMillis != timer.offsetMillis
-                    || previous.slotMinutes != timer.slotMinutes) {
+                    || previous.pendingMinute != timer.pendingMinute) {
                 timers.set(i, timer);
                 storage.save(timers);
             }
@@ -274,18 +275,19 @@ public final class TimerEngine {
     private void restoreRepeating(List<Timer> timers, int i, Time now) {
         Timer timer = timers.get(i);
         DailyPicks picks = timer.picks == null ? DailyPicks.legacy(timer, now.zone) : timer.picks;
-        long today = ClockSchedule.chosenLocalTime(0, now.wallMillis + now.zone.getOffset(now.wallMillis));
+        long today = ClockSchedule.localDay(now.wallMillis, now.zone);
         long handled = timer.handledThroughLocal;
         if (today <= picks.day && today > handled && picks.instant(now.zone) > now.wallMillis) {
             picks = picks.reconsider(timer, now.wallMillis, now.zone, random);
         }
         long oldest = now.wallMillis - picks.instant(now.zone);
-        List<Long> due = new java.util.ArrayList<>();
+        // Several local minutes can resolve to the same instant across a clock gap.
+        LinkedHashSet<Long> due = new LinkedHashSet<>();
         while (true) {
             long late = now.wallMillis - picks.instant(now.zone);
             if (late < 0) break;
             if (late <= GRACE_MILLIS) due.add(late);
-            handled = picks.day + picks.minutes[picks.index] * 60000L;
+            handled = picks.currentLocalTime();
             DailyPicks remaining = picks.advance();
             picks = remaining != null ? remaining : picks.following(timer, today, random);
         }
@@ -402,13 +404,12 @@ public final class TimerEngine {
 
         // Step through local dates, then resolve each possible minute as the scheduler does.
         Calendar day = Calendar.getInstance(TimeZone.getTimeZone("UTC"));
-        day.setTimeInMillis(ClockSchedule.chosenLocalTime(0,
-                now.wallMillis + now.zone.getOffset(now.wallMillis)));
+        day.setTimeInMillis(ClockSchedule.localDay(now.wallMillis, now.zone));
         long last = limit + now.zone.getOffset(limit);
         for (; day.getTimeInMillis() <= last; day.add(Calendar.DATE, 1)) {
             if ((timer.days & Weekday.bit(day.get(Calendar.DAY_OF_WEEK))) == 0) continue;
             for (TimeRange range : timer.ranges) {
-                if (!rangePending(timer.picks, day.getTimeInMillis(), range)) continue;
+                if (timer.picks != null && !timer.picks.rangePending(day.getTimeInMillis(), range)) continue;
                 for (int minute = range.start; minute <= range.end; minute++) {
                     long at = ClockSchedule.resolve(day.getTimeInMillis() + minute * 60000L, now.zone);
                     if (at > now.wallMillis && at <= limit) {
@@ -418,17 +419,6 @@ public final class TimerEngine {
             }
         }
         return minutes;
-    }
-
-    // Picks tell us which ranges were skipped or completed. A pending range
-    // contributes every possible future minute, regardless of its random draws.
-    private static boolean rangePending(DailyPicks picks, long day, TimeRange range) {
-        if (picks == null || day > picks.day) return true;
-        if (day < picks.day) return false;
-        for (int i = picks.index; i < picks.minutes.length; i++) {
-            if (picks.minutes[i] >= range.start) return picks.minutes[i] <= range.end;
-        }
-        return false;
     }
 
     // Countdowns can end between minute boundaries, as can the time of saving.
@@ -452,7 +442,7 @@ public final class TimerEngine {
             return timer.withPicks(DailyPicks.start(timer, now.wallMillis, now.zone, random),
                     now.zone, Long.MIN_VALUE);
         }
-        ClockSchedule.Next next = ClockSchedule.nextSlot(now.wallMillis, now.zone,
+        ClockSchedule.Next next = ClockSchedule.nextTime(now.wallMillis, now.zone,
                 timer.ranges, timer.days);
         long end = next.millis;
         return timer.withState(end, 0, -1, true, now.zone.getOffset(end), Long.MIN_VALUE,

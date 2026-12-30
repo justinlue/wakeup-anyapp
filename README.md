@@ -263,6 +263,10 @@ the row again after restoring the switch. Record any unavailable settings.
 
 ### Restarts, clock changes and Missed Timers
 
+When clocks jump forward, skipped minutes move to the first valid minute.
+If several picks for one Timer coincide there, it Fires once, with one
+Wake and at most one alert.
+
 - Set a daily Time Range with three Fires spread over an hour. After the
   first Fire, note **Next fire** and restart the phone before that minute.
   Unlock and check the same minute is still shown. Switch to a time zone

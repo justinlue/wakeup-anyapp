@@ -37,7 +37,7 @@ final class TimerStorage implements TimerEngine.Storage {
                 int hour = row.optInt("hour");
                 int minute = row.optInt("minute");
                 TimeRange[] ranges = readRanges(row, kind, hour, minute);
-                int slot = row.has("slot") ? row.optInt("slot", -1)
+                int minuteOfDay = row.has("slot") ? row.optInt("slot", -1)
                         : (kind == Timer.Kind.COUNTDOWN ? -1 : hour * 60 + minute);
                 timers.add(new Timer(row.getString("id"), row.getString("package"),
                         row.getLong("duration"), row.getLong("end"), row.getLong("elapsedEnd"),
@@ -45,7 +45,7 @@ final class TimerStorage implements TimerEngine.Storage {
                         hour, minute, row.optInt("days"),
                         row.optString("label", ""), row.optBoolean("alert", false),
                         row.optInt("offset", Integer.MIN_VALUE),
-                        row.optLong("handledThroughLocal", Long.MIN_VALUE), ranges, slot, readPicks(row)));
+                        row.optLong("handledThroughLocal", Long.MIN_VALUE), ranges, minuteOfDay, readPicks(row)));
             }
             return timers;
         } catch (JSONException e) {
@@ -94,7 +94,7 @@ final class TimerStorage implements TimerEngine.Storage {
         // Before multiple times, clock Timers stored only hour and minute.
         JSONArray times = row.optJSONArray("times");
         if (times == null) return Timer.defaultRanges(kind, hour, minute);
-        TimeRange[] ranges = new TimeRange[Math.min(times.length(), Timer.SLOT_COUNT)];
+        TimeRange[] ranges = new TimeRange[Math.min(times.length(), Timer.MAX_RANGES)];
         for (int i = 0; i < ranges.length; i++) {
             Object value = times.get(i);
             // Disabled rows were saved as "NaN" or null.
@@ -119,7 +119,7 @@ final class TimerStorage implements TimerEngine.Storage {
                         .put("offset", timer.offsetMillis).put("on", timer.on).put("kind", timer.kind.name())
                         .put("label", timer.label).put("alert", timer.alert)
                         .put("hour", timer.hour).put("minute", timer.minute).put("days", timer.days)
-                        .put("slot", timer.slotMinutes).put("ranges", ranges);
+                        .put("slot", timer.pendingMinute).put("ranges", ranges);
                 if (timer.picks != null) {
                     writeDay(row, timer.picks);
                     JSONArray future = new JSONArray();

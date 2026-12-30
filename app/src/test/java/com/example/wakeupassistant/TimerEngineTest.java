@@ -62,6 +62,27 @@ public class TimerEngineTest {
         assertEquals(1, notices.size());
     }
 
+    @Test public void picksInASpringGapShareOneAlertAndWakeWithTheFirstValidMinute() {
+        TimeZone ny = TimeZone.getTimeZone("America/New_York");
+        now = new TimerEngine.Time(1710046800000L, 0, 1, ny); // Midnight, March 10, 2024
+        List<String> alerts = new ArrayList<>();
+        TimerEngine timers = new TimerEngine(clock, storage, alarms, wakes::add, log,
+                new TimerEngine.Notifications() {
+                    public void show(String target, TimerEngine.Result reason) {}
+                    public void alert() { alerts.add("alert"); }
+                });
+        timers.save(null, TimerDraft.repeating("maps", new TimeRange[]{
+                new TimeRange(178, 181, 4)}, 127).options("", true), true);
+        String id = timers.timers().get(0).id;
+        long three = 1710054000000L; // 02:58 and 02:59 resolve to 03:00 EDT.
+        assertEquals(three, scheduled.get(id).longValue());
+        now = new TimerEngine.Time(three, 0, 1, ny);
+        timers.fire(id, three);
+        assertEquals(1, alerts.size());
+        assertEquals(1, wakes.size());
+        assertEquals(three + 60000L, scheduled.get(id).longValue());
+    }
+
     @Test public void travellingIntoASpringGapCannotReplayTodaysRepeat() {
         TimerEngine midnight = at(1710028800000L, "UTC"); // 10 March 2024
         midnight.addRepeating("maps", 2, 30, 127);
@@ -481,8 +502,7 @@ public class TimerEngineTest {
     @Test public void randomFiresStayDistinctAndReachBothEndsAcrossManyDays() {
         TimeZone utc = TimeZone.getTimeZone("UTC");
         now = new TimerEngine.Time(0, 0, 1, utc);
-        TimerEngine timers = new TimerEngine(clock, storage, alarms, wakes::add, log,
-                (target, reason) -> {}, new java.util.Random(42));
+        TimerEngine timers = reopen(42);
         timers.addRepeating("maps", new TimeRange[]{new TimeRange(1111, 1120, 3)}, 127);
         String id = timers.timers().get(0).id;
         java.util.Set<Long> seen = new java.util.HashSet<>();
@@ -576,6 +596,32 @@ public class TimerEngineTest {
         timers.restart();
         fireThree(timers, id, 1120);
         assertEquals(tomorrow, scheduled.get(id).longValue());
+    }
+
+    @Test public void rollbackRestoresTheOmittedMorningBeforeReturningToTheSavedEvening() {
+        long hour = 3600000L;
+        long monday = 4 * 86400000L;
+        long tuesday = monday + 24 * hour;
+        now = new TimerEngine.Time(tuesday + 12 * hour, 0, 1, utcZone);
+        TimerEngine timers = reopen(42);
+        timers.addRepeating("maps", new TimeRange[]{
+                TimeRange.fixed(7 * 60), TimeRange.fixed(21 * 60)}, 127);
+        String id = timers.timers().get(0).id;
+        assertEquals(tuesday + 21 * hour, scheduled.get(id).longValue());
+
+        now = new TimerEngine.Time(monday + 6 * hour, 0, 1, utcZone);
+        timers.restore();
+        for (int time : new int[]{7, 21}) {
+            long fire = monday + time * hour;
+            assertEquals(fire, scheduled.get(id).longValue());
+            now = new TimerEngine.Time(fire, 0, 1, utcZone);
+            timers.fire(id, fire);
+        }
+        assertEquals(tuesday + 7 * hour, scheduled.get(id).longValue());
+        assertFalse(timers.save(null, TimerDraft.oneTime("mail", 7, 0), false));
+        now = new TimerEngine.Time(tuesday + 7 * hour, 0, 1, utcZone);
+        timers.fire(id, now.wallMillis);
+        assertEquals(tuesday + 21 * hour, scheduled.get(id).longValue());
     }
 
     @Test public void restartAndWestwardTravelKeepBothRemainingRandomMinutes() {
@@ -803,7 +849,7 @@ public class TimerEngineTest {
         assertTrue(engine.timers().isEmpty());
     }
 
-    @Test public void invalidRepeatingTimeSlotsAreRefused() {
+    @Test public void invalidRepeatingRangesAreRefused() {
         assertThrows(IllegalArgumentException.class, () ->
                 engine.addRepeating("maps", new TimeRange[]{null, null}, 127));
         assertThrows(IllegalArgumentException.class, () ->
@@ -823,8 +869,7 @@ public class TimerEngineTest {
 
     @Test public void sharedEndpointWarnsEvenWhenOnlyOneMinuteIsPickedPerRange() {
         now = new TimerEngine.Time(0, 0, 1, TimeZone.getTimeZone("UTC")); // Thursday
-        TimerEngine timers = new TimerEngine(clock, storage, alarms, wakes::add, log,
-                (target, reason) -> {}, new java.util.Random(42));
+        TimerEngine timers = reopen(42);
         timers.addRepeating("notes", new TimeRange[]{new TimeRange(60, 90, 1)}, 16);
         TimerDraft maps = TimerDraft.repeating("maps",
                 new TimeRange[]{new TimeRange(90, 120, 1)}, 16);
@@ -865,7 +910,7 @@ public class TimerEngineTest {
                 new TimeRange[]{new TimeRange(60, 90, 3), TimeRange.fixed(120)}, 127), false));
     }
 
-    @Test public void conflictWarningChecksEveryRepeatingTimeSlot() {
+    @Test public void conflictWarningChecksEveryRepeatingRange() {
         TimerEngine start = at(0, "UTC"); // Thursday
         start.addRepeating("notes", 11, 0, 127);
         assertFalse(start.save(null, TimerDraft.repeating("maps",
@@ -874,13 +919,13 @@ public class TimerEngineTest {
                 new TimeRange[]{TimeRange.fixed(9 * 60), TimeRange.fixed(11 * 60)}, 127), true));
     }
 
-    @Test public void missedEarlierSlotStillFiresAnotherSlotWithinTheGraceWindow() {
+    @Test public void missedEarlierRangeStillFiresAnotherRangeWithinTheGraceWindow() {
         TimeZone utc = TimeZone.getTimeZone("UTC");
         now = new TimerEngine.Time(0, 0, 1, utc);
         TimeRange[] times = {TimeRange.fixed(9 * 60), TimeRange.fixed(9 * 60 + 5)};
         engine.addRepeating("maps", times, 127);
         String id = engine.timers().get(0).id;
-        now = new TimerEngine.Time(32760000L, 0, 2, utc); // 09:06, second slot 60s late
+        now = new TimerEngine.Time(32760000L, 0, 2, utc); // 09:06, second Fire 60s late
         engine.restore();
         assertEquals(Long.valueOf(118800000L), scheduled.get(id)); // next day 09:00
         assertEquals(java.util.Collections.singletonList("maps"), wakes);

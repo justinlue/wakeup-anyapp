@@ -5,14 +5,14 @@
     android:orientation="horizontal">
 
     <CheckBox
-        android:id="@+id/slot_enabled"
+        android:id="@+id/range_enabled"
         android:layout_width="48dp"
         android:layout_height="wrap_content"
         android:saveEnabled="false"
         android:minHeight="48dp" />
 
     <Button
-        android:id="@+id/slot_start"
+        android:id="@+id/range_start"
         style="?attr/borderlessButtonStyle"
         android:layout_width="0dp"
         android:layout_weight="1"
@@ -24,7 +24,7 @@
         android:textAllCaps="false" />
 
     <Button
-        android:id="@+id/slot_end"
+        android:id="@+id/range_end"
         style="?attr/borderlessButtonStyle"
         android:layout_width="0dp"
         android:layout_weight="1"
@@ -36,7 +36,7 @@
         android:textAllCaps="false" />
 
     <EditText
-        android:id="@+id/slot_count"
+        android:id="@+id/range_count"
         android:layout_width="68dp"
         android:layout_height="wrap_content"
         android:minHeight="48dp"

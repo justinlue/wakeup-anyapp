@@ -32,22 +32,22 @@ public final class TimerDraft {
     }
 
     /** Repeating Timer with up to six Time Ranges; disabled rows are null. */
-    public static TimerDraft repeating(String target, TimeRange[] slots, int days) {
+    public static TimerDraft repeating(String target, TimeRange[] rows, int days) {
         if (days < 1 || days > 127) throw new IllegalArgumentException("Choose at least one day");
-        if (slots == null || slots.length > Timer.SLOT_COUNT) {
+        if (rows == null || rows.length > Timer.MAX_RANGES) {
             throw new IllegalArgumentException("Use at most six ranges");
         }
-        for (int i = 0; i < slots.length; i++) {
-            TimeRange a = slots[i];
+        for (int i = 0; i < rows.length; i++) {
+            TimeRange a = rows[i];
             if (a == null) continue;
             for (int j = 0; j < i; j++) {
-                TimeRange b = slots[j];
+                TimeRange b = rows[j];
                 if (b != null && a.start <= b.end && b.start <= a.end) {
                     throw new IllegalArgumentException("Time ranges cannot share a minute.");
                 }
             }
         }
-        TimeRange[] ranges = Timer.orderedRanges(slots);
+        TimeRange[] ranges = Timer.orderedRanges(rows);
         if (ranges.length == 0) throw new IllegalArgumentException("Choose at least one time");
         return new TimerDraft(target, Timer.Kind.REPEATING, 0, ranges, days);
     }
@@ -66,7 +66,7 @@ public final class TimerDraft {
     }
 
     Timer build(String id) {
-        int first = Timer.firstSlot(ranges);
+        int first = Timer.firstMinute(ranges);
         int hour = first < 0 ? 0 : first / 60;
         int minute = first < 0 ? 0 : first % 60;
         return new Timer(id, target, duration, 0, 0, -1, false, kind, hour, minute, days,

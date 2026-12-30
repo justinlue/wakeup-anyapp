@@ -6,7 +6,7 @@ public final class Timer {
     public enum Kind { COUNTDOWN, ONE_TIME, REPEATING }
 
     /** Number of Time Ranges a Repeating Timer can use. */
-    public static final int SLOT_COUNT = 6;
+    public static final int MAX_RANGES = 6;
 
     public final Kind kind;
     public final int hour;
@@ -16,7 +16,7 @@ public final class Timer {
     /** Enabled ranges in start order. Empty for Countdowns. */
     public final TimeRange[] ranges;
     /** Intended local minute-of-day of the next Fire, or -1 when unused. */
-    public final int slotMinutes;
+    public final int pendingMinute;
     final DailyPicks picks;
     public final String id;
     public final String packageName;
@@ -44,16 +44,16 @@ public final class Timer {
     public Timer(String id, String packageName, long durationMillis, long endMillis,
                  long endElapsedMillis, int boot, boolean on, Kind kind, int hour, int minute,
                  int days, String label, boolean alert, int offsetMillis, long handledThroughLocal,
-                 TimeRange[] ranges, int slotMinutes) {
+                 TimeRange[] ranges, int pendingMinute) {
         this(id, packageName, durationMillis, endMillis, endElapsedMillis, boot, on, kind,
                 hour, minute, days, label, alert, offsetMillis, handledThroughLocal,
-                ranges, slotMinutes, null);
+                ranges, pendingMinute, null);
     }
 
     Timer(String id, String packageName, long durationMillis, long endMillis,
           long endElapsedMillis, int boot, boolean on, Kind kind, int hour, int minute,
           int days, String label, boolean alert, int offsetMillis, long handledThroughLocal,
-          TimeRange[] ranges, int slotMinutes, DailyPicks picks) {
+          TimeRange[] ranges, int pendingMinute, DailyPicks picks) {
         this.picks = picks;
         this.handledThroughLocal = handledThroughLocal;
         this.offsetMillis = offsetMillis;
@@ -62,7 +62,7 @@ public final class Timer {
         this.days = days;
         this.kind = kind;
         this.ranges = ranges.clone();
-        int first = firstSlot(this.ranges);
+        int first = firstMinute(this.ranges);
         if (kind != Kind.COUNTDOWN && first >= 0) {
             this.hour = first / 60;
             this.minute = first % 60;
@@ -70,8 +70,8 @@ public final class Timer {
             this.hour = hour;
             this.minute = minute;
         }
-        this.slotMinutes = kind == Kind.COUNTDOWN ? -1
-                : (slotMinutes >= 0 ? slotMinutes : first);
+        this.pendingMinute = kind == Kind.COUNTDOWN ? -1
+                : (pendingMinute >= 0 ? pendingMinute : first);
         this.id = id;
         this.packageName = packageName;
         this.durationMillis = durationMillis;
@@ -94,35 +94,35 @@ public final class Timer {
         return enabled.values().toArray(new TimeRange[0]);
     }
 
-    static int firstSlot(TimeRange[] ranges) {
+    static int firstMinute(TimeRange[] ranges) {
         return ranges.length == 0 ? -1 : ranges[0].start;
     }
 
     Timer withState(long end, long elapsedEnd, int boot, boolean on, int offsetMillis) {
-        return withState(end, elapsedEnd, boot, on, offsetMillis, handledThroughLocal, slotMinutes);
+        return withState(end, elapsedEnd, boot, on, offsetMillis, handledThroughLocal, pendingMinute);
     }
 
     Timer withState(long end, long elapsedEnd, int boot, boolean on, int offsetMillis,
                     long handledThroughLocal) {
-        return withState(end, elapsedEnd, boot, on, offsetMillis, handledThroughLocal, slotMinutes);
+        return withState(end, elapsedEnd, boot, on, offsetMillis, handledThroughLocal, pendingMinute);
     }
 
     Timer withState(long end, long elapsedEnd, int boot, boolean on, int offsetMillis,
-                    int slotMinutes) {
-        return withState(end, elapsedEnd, boot, on, offsetMillis, handledThroughLocal, slotMinutes);
+                    int pendingMinute) {
+        return withState(end, elapsedEnd, boot, on, offsetMillis, handledThroughLocal, pendingMinute);
     }
 
     Timer withState(long end, long elapsedEnd, int boot, boolean on, int offsetMillis,
-                    long handledThroughLocal, int slotMinutes) {
+                    long handledThroughLocal, int pendingMinute) {
         return new Timer(id, packageName, durationMillis, end, elapsedEnd, boot, on,
                 kind, hour, minute, days, label, alert, offsetMillis, handledThroughLocal,
-                ranges, slotMinutes, picks);
+                ranges, pendingMinute, picks);
     }
 
     Timer withPicks(DailyPicks next, java.util.TimeZone zone, long handled) {
         long end = next.instant(zone);
         return new Timer(id, packageName, durationMillis, end, 0, -1, true,
                 kind, hour, minute, days, label, alert, zone.getOffset(end), handled,
-                ranges, next.minutes[next.index], next);
+                ranges, next.currentMinute(), next);
     }
 }
