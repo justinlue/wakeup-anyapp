@@ -8,13 +8,19 @@ Covers user stories 22 and 23.
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] The warning appears when two switched-on Timers have ranges that share a minute on the same day within the next seven days
-- [ ] It compares every possible minute, not only those already picked
-- [ ] A One-time Timer or Countdown is compared using its single Fire time
-- [ ] Ranges that share no minute, or are on different days, give no warning
-- [ ] The wording says the Timers "may" Fire at the same time
-- [ ] **Save anyway** saves the Timer, and cancelling changes nothing
-- [ ] Engine tests cover each case above
-- [ ] The README checklist covers two apps with overlapping ranges
+- [x] The warning appears when two switched-on Timers have ranges that share a minute on the same day within the next seven days
+- [x] It compares every possible minute, not only those already picked
+- [x] A One-time Timer or Countdown is compared using its single Fire time
+- [x] Ranges that share no minute, or are on different days, give no warning
+- [x] The wording says the Timers "may" Fire at the same time
+- [x] **Save anyway** saves the Timer, and cancelling changes nothing
+- [x] Engine tests cover each case above
+- [x] The README checklist covers two apps with overlapping ranges
+
+## Comments
+
+Implementation complete. Added the seven-day warning for overlapping possible Fire minutes in `023fb1f`, keeping the option to save anyway.
+
+The checks above record implementation only. The app is unbuilt and the engine tests have not run. Ticket 06 covers the work computer build, engine tests and vivo phone checks.

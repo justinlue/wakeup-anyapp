@@ -8,13 +8,19 @@ Covers user stories 9 and 31.
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] A Repeating Timer holds one to six Time Ranges, kept in start order
-- [ ] Timers saved with fixed times, including those from before multiple times were supported, load as ranges with the same start and end
-- [ ] A converted Timer keeps its on/off state, label, alert setting, days and pending next Fire
-- [ ] Duplicate fixed times in one saved Timer are merged into one range
-- [ ] One-time Timers and Countdowns behave exactly as before
-- [ ] The edit screen and Timers list look and work as before
-- [ ] Existing engine tests are kept, with fixed times expressed as one-minute ranges
-- [ ] The README checklist covers updating over a version that has saved Timers
+- [x] A Repeating Timer holds one to six Time Ranges, kept in start order
+- [x] Timers saved with fixed times, including those from before multiple times were supported, load as ranges with the same start and end
+- [x] A converted Timer keeps its on/off state, label, alert setting, days and pending next Fire
+- [x] Duplicate fixed times in one saved Timer are merged into one range
+- [x] One-time Timers and Countdowns behave exactly as before
+- [x] The edit screen and Timers list look and work as before
+- [x] Existing engine tests are kept, with fixed times expressed as one-minute ranges
+- [x] The README checklist covers updating over a version that has saved Timers
+
+## Comments
+
+Implementation complete. Migrated fixed times to ordered one-minute ranges in `2126cd8`, preserving saved Timer settings and pending Fires.
+
+The checks above record implementation only. The app is unbuilt and the engine tests have not run. Ticket 06 covers the work computer build, engine tests and vivo phone checks.
