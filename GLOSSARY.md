@@ -25,8 +25,12 @@ A Timer that fires once at a chosen clock time.
 _Avoid_: Single alarm
 
 **Repeating Timer**:
-A Timer that fires at up to six chosen clock times on selected days of the week.
+A Timer that Fires within up to six Time Ranges on selected days of the week.
 _Avoid_: Recurring alarm, daily timer
+
+**Time Range**:
+A start time, an end time and the number of times a Repeating Timer Fires between them, at random minutes picked anew for each selected day. When the start and end are the same, it Fires once at that time.
+_Avoid_: Segment, time slot, window, period
 
 **Fire**:
 The moment a Timer reaches its set time and attempts its Wake.
