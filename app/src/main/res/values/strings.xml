@@ -40,7 +40,11 @@
     <string name="repeating">Repeating timer</string>
     <string name="choose_days">Select at least one day of the week.</string>
     <string name="choose_time">Select at least one time.</string>
-    <string name="time_slot">Time %1$d</string>
+    <string name="time_slot">Range %1$d</string>
+    <string name="range_start">Start\n%1$s</string>
+    <string name="range_end">End\n%1$s</string>
+    <string name="range_count">Count</string>
+    <string name="range_summary">%1$s–%2$s ×%3$d</string>
     <string name="time_separator">", "</string>
     <string name="duration_summary">Countdown · %1$d:%2$02d:%3$02d</string>
     <string name="once_summary">One-time timer · %1$s</string>

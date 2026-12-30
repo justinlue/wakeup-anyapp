@@ -6,17 +6,41 @@
 
     <CheckBox
         android:id="@+id/slot_enabled"
-        android:layout_width="0dp"
+        android:layout_width="48dp"
         android:layout_height="wrap_content"
-        android:layout_weight="1"
+        android:saveEnabled="false"
         android:minHeight="48dp" />
 
     <Button
-        android:id="@+id/slot_time"
+        android:id="@+id/slot_start"
         style="?attr/borderlessButtonStyle"
-        android:layout_width="wrap_content"
+        android:layout_width="0dp"
+        android:layout_weight="1"
+        android:layout_height="wrap_content"
+        android:saveEnabled="false"
+        android:paddingStart="2dp"
+        android:paddingEnd="2dp"
+        android:minHeight="48dp"
+        android:textAllCaps="false" />
+
+    <Button
+        android:id="@+id/slot_end"
+        style="?attr/borderlessButtonStyle"
+        android:layout_width="0dp"
+        android:layout_weight="1"
+        android:layout_height="wrap_content"
+        android:saveEnabled="false"
+        android:paddingStart="2dp"
+        android:paddingEnd="2dp"
+        android:minHeight="48dp"
+        android:textAllCaps="false" />
+
+    <EditText
+        android:id="@+id/slot_count"
+        android:layout_width="68dp"
         android:layout_height="wrap_content"
         android:minHeight="48dp"
-        android:minWidth="96dp"
-        android:textAllCaps="false" />
+        android:saveEnabled="false"
+        android:inputType="number"
+        android:hint="@string/range_count" />
 </LinearLayout>

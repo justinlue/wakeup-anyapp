@@ -478,6 +478,53 @@ public class TimerEngineTest {
                 storage, alarms, wakes::add, log);
     }
 
+    @Test public void randomFiresStayDistinctAndReachBothEndsAcrossManyDays() {
+        TimeZone utc = TimeZone.getTimeZone("UTC");
+        now = new TimerEngine.Time(0, 0, 1, utc);
+        TimerEngine timers = new TimerEngine(clock, storage, alarms, wakes::add, log,
+                (target, reason) -> {}, new java.util.Random(42));
+        timers.addRepeating("maps", new TimeRange[]{new TimeRange(1111, 1120, 3)}, 127);
+        String id = timers.timers().get(0).id;
+        java.util.Set<Long> seen = new java.util.HashSet<>();
+        for (int day = 0; day < 90; day++) {
+            long previous = 1110;
+            for (int i = 0; i < 3; i++) {
+                long fire = scheduled.get(id);
+                assertEquals(0, fire % 60000L);
+                long minute = fire / 60000L - day * 1440L;
+                assertTrue(minute > previous && minute <= 1120);
+                previous = minute;
+                seen.add(minute);
+                now = new TimerEngine.Time(fire, 0, 1, utc);
+                timers.fire(id, fire);
+            }
+        }
+        assertEquals(270, wakes.size());
+        assertEquals(10, seen.size());
+    }
+
+    @Test public void fullRangeAlertsAtEveryMinuteAndFixedRangeIgnoresCount() {
+        TimeZone utc = TimeZone.getTimeZone("UTC");
+        now = new TimerEngine.Time(0, 0, 1, utc);
+        List<String> alerts = new ArrayList<>();
+        TimerEngine timers = new TimerEngine(clock, storage, alarms, wakes::add, log,
+                new TimerEngine.Notifications() {
+                    public void show(String target, TimerEngine.Result reason) {}
+                    public void alert() { alerts.add("alert"); }
+                }, new java.util.Random(17));
+        timers.save(null, TimerDraft.repeating("maps", new TimeRange[]{
+                new TimeRange(1, 3, 3), new TimeRange(5, 5, 0)}, 16).options("", true), true);
+        String id = timers.timers().get(0).id;
+        for (long fire : new long[]{60000, 120000, 180000, 300000}) {
+            assertEquals(Long.valueOf(fire), scheduled.get(id));
+            now = new TimerEngine.Time(fire, 0, 1, utc);
+            timers.fire(id, fire);
+        }
+        assertEquals(4, alerts.size());
+        assertEquals(4, wakes.size());
+        assertEquals(Long.valueOf(604860000), scheduled.get(id)); // next Thursday
+    }
+
     @Test public void repeatingFiresAtAllSixClockTimesEveryChosenDay() {
         TimeZone utc = TimeZone.getTimeZone("UTC");
         now = new TimerEngine.Time(0, 0, 1, utc); // Thursday
@@ -531,6 +578,26 @@ public class TimerEngineTest {
         now = new TimerEngine.Time(385380000L, 0, 1, utc);
         engine.fire(timer.id, 385380000L);
         assertEquals(982800000L, engine.timers().get(0).endMillis); // next Monday 09:00
+    }
+
+    @Test public void invalidRangesAreRefusedWithSpecificMessagesBeforeScheduling() {
+        assertEquals("End time cannot be earlier than start time.",
+                assertThrows(IllegalArgumentException.class, () -> engine.addRepeating("maps",
+                        new TimeRange[]{new TimeRange(10, 9, 1)}, 127)).getMessage());
+        assertEquals("Count must be at least 1.",
+                assertThrows(IllegalArgumentException.class, () -> engine.addRepeating("maps",
+                        new TimeRange[]{new TimeRange(10, 12, 0)}, 127)).getMessage());
+        assertEquals("Maximum count for this range is 3.",
+                assertThrows(IllegalArgumentException.class, () -> engine.addRepeating("maps",
+                        new TimeRange[]{new TimeRange(10, 12, 4)}, 127)).getMessage());
+        for (int minute : new int[]{10, 11, 12}) {
+            assertEquals("Time ranges cannot share a minute.",
+                    assertThrows(IllegalArgumentException.class, () -> engine.addRepeating("maps",
+                            new TimeRange[]{TimeRange.fixed(minute), null, new TimeRange(10, 12, 1)},
+                            127)).getMessage());
+        }
+        assertTrue(scheduled.isEmpty());
+        assertTrue(engine.timers().isEmpty());
     }
 
     @Test public void invalidRepeatingTimeSlotsAreRefused() {

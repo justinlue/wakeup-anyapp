@@ -5,7 +5,6 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.text.format.DateFormat;
 import android.view.View;
-import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
 
@@ -15,16 +14,17 @@ import androidx.appcompat.app.AlertDialog;
 import com.example.wakeupassistant.databinding.ActivityEditTimerBinding;
 import com.example.wakeupassistant.databinding.RowRepeatTimeBinding;
 
-import java.util.Calendar;
+import java.util.Date;
+import java.util.TimeZone;
 
 public final class EditTimerActivity extends AppCompatActivity {
     private ActivityEditTimerBinding binding;
     private String target;
     private String name;
     private static final int SELECT_APP = 1;
-    private final CheckBox[] slotEnabled = new CheckBox[Timer.SLOT_COUNT];
-    private final Button[] slotTime = new Button[Timer.SLOT_COUNT];
-    private final int[] slotMinutes = new int[Timer.SLOT_COUNT];
+    private final RowRepeatTimeBinding[] rows = new RowRepeatTimeBinding[Timer.SLOT_COUNT];
+    private final int[] starts = new int[Timer.SLOT_COUNT];
+    private final int[] ends = new int[Timer.SLOT_COUNT];
     private final boolean[] slotOn = new boolean[Timer.SLOT_COUNT];
 
     @Override protected void onCreate(Bundle state) {
@@ -38,9 +38,10 @@ public final class EditTimerActivity extends AppCompatActivity {
                 new Intent(this, AppPickerActivity.class).putExtra("select", true), SELECT_APP));
         binding.time.setIs24HourView(DateFormat.is24HourFormat(this));
 
+        String[] counts = new String[Timer.SLOT_COUNT];
         int currentMinutes = binding.time.getCurrentHour() * 60 + binding.time.getCurrentMinute();
         for (int i = 0; i < Timer.SLOT_COUNT; i++) {
-            slotMinutes[i] = currentMinutes;
+            starts[i] = ends[i] = currentMinutes;
             slotOn[i] = i == 0;
         }
 
@@ -61,11 +62,16 @@ public final class EditTimerActivity extends AppCompatActivity {
                     if (timer.kind == Timer.Kind.ONE_TIME) {
                         binding.time.setCurrentHour(timer.hour);
                         binding.time.setCurrentMinute(timer.minute);
-                        slotMinutes[0] = timer.hour * 60 + timer.minute;
+                        starts[0] = ends[0] = timer.hour * 60 + timer.minute;
                     } else {
                         for (int i = 0; i < Timer.SLOT_COUNT; i++) {
                             slotOn[i] = i < timer.ranges.length;
-                            if (slotOn[i]) slotMinutes[i] = timer.ranges[i].start;
+                            if (slotOn[i]) {
+                                TimeRange range = timer.ranges[i];
+                                starts[i] = range.start;
+                                ends[i] = range.end;
+                                if (range.start != range.end) counts[i] = String.valueOf(range.count);
+                            }
                         }
                         int first = Timer.firstSlot(timer.ranges);
                         if (first >= 0) {
@@ -84,18 +90,10 @@ public final class EditTimerActivity extends AppCompatActivity {
             if (kind != -1) binding.kind.check(kind);
             binding.time.setCurrentHour(state.getInt("timeHour", binding.time.getCurrentHour()));
             binding.time.setCurrentMinute(state.getInt("timeMinute", binding.time.getCurrentMinute()));
-            int[] minutes = state.getIntArray("slotMinutes");
-            boolean[] enabled = state.getBooleanArray("slotEnabled");
-            if (minutes != null) {
-                for (int i = 0; i < Math.min(minutes.length, Timer.SLOT_COUNT); i++) {
-                    slotMinutes[i] = minutes[i];
-                }
-            }
-            if (enabled != null) {
-                for (int i = 0; i < Math.min(enabled.length, Timer.SLOT_COUNT); i++) {
-                    slotOn[i] = enabled[i];
-                }
-            }
+            System.arraycopy(state.getIntArray("starts"), 0, starts, 0, starts.length);
+            System.arraycopy(state.getIntArray("ends"), 0, ends, 0, ends.length);
+            System.arraycopy(state.getBooleanArray("slotEnabled"), 0, slotOn, 0, slotOn.length);
+            counts = state.getStringArray("counts");
             selected = state.getInt("days");
         }
 
@@ -110,24 +108,19 @@ public final class EditTimerActivity extends AppCompatActivity {
             final int index = i;
             RowRepeatTimeBinding row = RowRepeatTimeBinding.inflate(
                     getLayoutInflater(), binding.repeatTimes, false);
-            slotEnabled[i] = row.slotEnabled;
-            slotTime[i] = row.slotTime;
-            row.slotEnabled.setText(getString(R.string.time_slot, i + 1));
+            rows[i] = row;
+            row.slotEnabled.setContentDescription(getString(R.string.time_slot, i + 1));
             row.slotEnabled.setChecked(slotOn[i]);
-            row.slotTime.setEnabled(slotOn[i]);
-            showSlotTime(i);
+            row.slotCount.setText(counts[i]);
+            showRange(i);
             row.slotEnabled.setOnCheckedChangeListener((button, checked) -> {
                 slotOn[index] = checked;
-                slotTime[index].setEnabled(checked);
+                showRange(index);
             });
-            row.slotTime.setOnClickListener(v -> pickSlotTime(index));
+            row.slotStart.setOnClickListener(v -> pickTime(index, starts));
+            row.slotEnd.setOnClickListener(v -> pickTime(index, ends));
             binding.repeatTimes.addView(row.getRoot());
         }
-        binding.time.setOnTimeChangedListener((view, hour, minute) -> {
-            if (!binding.oneTime.isChecked()) return;
-            slotMinutes[0] = hour * 60 + minute;
-            if (slotTime[0] != null) showSlotTime(0);
-        });
         binding.kind.setOnCheckedChangeListener((group, checkedId) -> showFields(checkedId));
         showFields(binding.kind.getCheckedRadioButtonId());
         binding.save.setOnClickListener(v -> save(false));
@@ -150,21 +143,22 @@ public final class EditTimerActivity extends AppCompatActivity {
         binding.message.setText(null);
     }
 
-    private void showSlotTime(int index) {
-        Calendar time = Calendar.getInstance();
-        time.set(Calendar.HOUR_OF_DAY, slotMinutes[index] / 60);
-        time.set(Calendar.MINUTE, slotMinutes[index] % 60);
-        time.set(Calendar.SECOND, 0);
-        time.set(Calendar.MILLISECOND, 0);
-        slotTime[index].setText(DateFormat.getTimeFormat(this).format(time.getTime()));
+    private void showRange(int i) {
+        RowRepeatTimeBinding row = rows[i];
+        java.text.DateFormat format = DateFormat.getTimeFormat(this);
+        format.setTimeZone(TimeZone.getTimeZone("UTC"));
+        row.slotStart.setText(getString(R.string.range_start, format.format(new Date(starts[i] * 60000L))));
+        row.slotEnd.setText(getString(R.string.range_end, format.format(new Date(ends[i] * 60000L))));
+        row.slotStart.setEnabled(slotOn[i]);
+        row.slotEnd.setEnabled(slotOn[i]);
+        row.slotCount.setEnabled(slotOn[i] && starts[i] != ends[i]);
     }
 
-    private void pickSlotTime(int index) {
+    private void pickTime(int index, int[] field) {
         new TimePickerDialog(this, (view, hour, minute) -> {
-            slotMinutes[index] = hour * 60 + minute;
-            showSlotTime(index);
-        }, slotMinutes[index] / 60, slotMinutes[index] % 60,
-                DateFormat.is24HourFormat(this)).show();
+            field[index] = hour * 60 + minute;
+            showRange(index);
+        }, field[index] / 60, field[index] % 60, DateFormat.is24HourFormat(this)).show();
     }
 
     private int selectedDays() {
@@ -185,12 +179,12 @@ public final class EditTimerActivity extends AppCompatActivity {
         state.putInt("kind", binding.kind.getCheckedRadioButtonId());
         state.putInt("timeHour", binding.time.getCurrentHour());
         state.putInt("timeMinute", binding.time.getCurrentMinute());
-        state.putIntArray("slotMinutes", slotMinutes);
-        boolean[] enabled = new boolean[Timer.SLOT_COUNT];
-        for (int i = 0; i < Timer.SLOT_COUNT; i++) {
-            enabled[i] = slotEnabled[i] != null && slotEnabled[i].isChecked();
-        }
-        state.putBooleanArray("slotEnabled", enabled);
+        state.putIntArray("starts", starts);
+        state.putIntArray("ends", ends);
+        state.putBooleanArray("slotEnabled", slotOn);
+        String[] counts = new String[rows.length];
+        for (int i = 0; i < rows.length; i++) counts[i] = rows[i].slotCount.getText().toString();
+        state.putStringArray("counts", counts);
         super.onSaveInstanceState(state);
     }
 
@@ -216,9 +210,18 @@ public final class EditTimerActivity extends AppCompatActivity {
                 ranges = new TimeRange[Timer.SLOT_COUNT];
                 boolean any = false;
                 for (int i = 0; i < Timer.SLOT_COUNT; i++) {
-                    boolean on = slotEnabled[i] != null && slotEnabled[i].isChecked();
-                    if (on) ranges[i] = TimeRange.fixed(slotMinutes[i]);
-                    any |= on;
+                    if (!slotOn[i]) continue;
+                    any = true;
+                    String text = rows[i].slotCount.getText().toString().trim();
+                    int count = 1;
+                    if (!text.isEmpty() && starts[i] != ends[i]) {
+                        try {
+                            count = Integer.parseInt(text);
+                        } catch (NumberFormatException overflow) {
+                            count = Integer.MAX_VALUE;
+                        }
+                    }
+                    ranges[i] = new TimeRange(starts[i], ends[i], count);
                 }
                 if (!any) {
                     binding.message.setText(R.string.choose_time);
@@ -244,7 +247,8 @@ public final class EditTimerActivity extends AppCompatActivity {
             TargetNames.remember(this, target, name);
             finish();
         } catch (IllegalArgumentException invalid) {
-            binding.message.setText(R.string.duration_limits);
+            if (binding.repeating.isChecked()) binding.message.setText(invalid.getMessage());
+            else binding.message.setText(R.string.duration_limits);
         } catch (SecurityException denied) {
             binding.message.setText(R.string.need_alarms);
         }

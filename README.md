@@ -139,9 +139,21 @@ the Target App. Choose the Timer type, enter the time and tap **Save timer**.
 - Set a **Repeating timer** with no days. Check the validation message, select
   only today and set a time two minutes ahead. Reopen the app and check the
   selected weekday. After the Wake, check that **Next fire** is a week away.
-- Edit a **Repeating timer** and enable several of its six time slots, leaving
-  the rest unchecked. Check that the list shows all enabled
-  times and that the next Fire moves through them in order on selected days.
+- Start a new **Repeating timer**. All six rows should show the current time
+  at both ends and a blank, disabled count. Enable several rows, enter
+  different times and counts, and uncheck one. Rotate the phone. Check each
+  row keeps its own checkbox, times and count, including the disabled row.
+- Before 18:31, save 18:31–18:40 with count 3 for today and enable **Vibrate
+  and sound**. Check the list shows **18:31–18:40 ×3** and an exact **Next
+  fire**. Check the Event Log for three distinct minutes in that range and
+  listen for an alert at each one. The next Fire should advance after each.
+- Try a blank count for one random Fire. Make both ends equal after entering
+  a count of 3. The count should grey out, the list should show only that
+  time, and the Timer should Fire once.
+- Try saving each of these separately with a day selected. Check that the
+  message explains the problem each time. Try an end before the start, a
+  count of 0, a count of 11 for 18:31–18:40 (maximum 10), and two rows
+  sharing 18:40. Also try two identical fixed times in the same Timer.
 - Try all seven days. Check that weekday names follow the phone language and
   that the picker, chosen time and **Next fire** follow the 12/24-hour setting.
 - When upgrading from the Countdown-only version, keep an active Countdown.

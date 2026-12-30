@@ -45,12 +45,20 @@ final class TimerStorage implements TimerEngine.Storage {
                         hour, minute, row.optInt("days"),
                         row.optString("label", ""), row.optBoolean("alert", false),
                         row.optInt("offset", Integer.MIN_VALUE),
-                        row.optLong("handledThroughLocal", Long.MIN_VALUE), ranges, slot));
+                        row.optLong("handledThroughLocal", Long.MIN_VALUE), ranges, slot, readPicks(row)));
             }
             return timers;
         } catch (JSONException e) {
             throw new IllegalStateException("Invalid Timer storage", e);
         }
+    }
+
+    private static DailyPicks readPicks(JSONObject row) throws JSONException {
+        JSONArray saved = row.optJSONArray("picks");
+        if (saved == null) return null;
+        int[] minutes = new int[saved.length()];
+        for (int i = 0; i < minutes.length; i++) minutes[i] = saved.getInt(i);
+        return new DailyPicks(row.getLong("pickedDay"), minutes, row.getInt("pickIndex"));
     }
 
     private static TimeRange[] readRanges(JSONObject row, Timer.Kind kind, int hour, int minute)
@@ -87,14 +95,21 @@ final class TimerStorage implements TimerEngine.Storage {
                     ranges.put(new JSONObject().put("start", range.start).put("end", range.end)
                             .put("count", range.count));
                 }
-                rows.put(new JSONObject().put("id", timer.id).put("package", timer.packageName)
+                JSONObject row = new JSONObject().put("id", timer.id).put("package", timer.packageName)
                         .put("duration", timer.durationMillis).put("end", timer.endMillis)
                         .put("elapsedEnd", timer.endElapsedMillis).put("boot", timer.boot)
                         .put("handledThroughLocal", timer.handledThroughLocal)
                         .put("offset", timer.offsetMillis).put("on", timer.on).put("kind", timer.kind.name())
                         .put("label", timer.label).put("alert", timer.alert)
                         .put("hour", timer.hour).put("minute", timer.minute).put("days", timer.days)
-                        .put("slot", timer.slotMinutes).put("ranges", ranges));
+                        .put("slot", timer.slotMinutes).put("ranges", ranges);
+                if (timer.picks != null) {
+                    JSONArray minutes = new JSONArray();
+                    for (int minute : timer.picks.minutes) minutes.put(minute);
+                    row.put("pickedDay", timer.picks.day).put("picks", minutes)
+                            .put("pickIndex", timer.picks.index);
+                }
+                rows.put(row);
             }
         } catch (JSONException e) {
             throw new IllegalStateException(e);

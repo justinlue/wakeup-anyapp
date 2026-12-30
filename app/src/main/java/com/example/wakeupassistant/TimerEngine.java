@@ -1,6 +1,7 @@
 package com.example.wakeupassistant;
 
 import java.util.List;
+import java.util.Random;
 import java.util.TimeZone;
 import java.util.UUID;
 
@@ -67,6 +68,7 @@ public final class TimerEngine {
     private final Clock clock;
     private final Storage storage;
     private final Alarms alarms;
+    private final Random random;
 
     public TimerEngine(Clock clock, Storage storage, Alarms alarms, Wake wake, EventLog log) {
         this(clock, storage, alarms, wake, log, (target, reason) -> {});
@@ -74,6 +76,12 @@ public final class TimerEngine {
 
     public TimerEngine(Clock clock, Storage storage, Alarms alarms, Wake wake, EventLog log,
                        Notifications notifications) {
+        this(clock, storage, alarms, wake, log, notifications, new Random());
+    }
+
+    public TimerEngine(Clock clock, Storage storage, Alarms alarms, Wake wake, EventLog log,
+                       Notifications notifications, Random random) {
+        this.random = random;
         this.notifications = notifications;
         this.log = log;
         this.wake = wake;
@@ -224,7 +232,18 @@ public final class TimerEngine {
         } else {
             long end = ClockSchedule.localOccurrence(timer, now.zone);
             int slot = timer.slotMinutes;
-            if (end > now.wallMillis) {
+            if (end > now.wallMillis && timer.picks != null) {
+                long today = ClockSchedule.chosenLocalTime(0,
+                        now.wallMillis + now.zone.getOffset(now.wallMillis));
+                if (today < timer.picks.day && today > timer.handledThroughLocal) {
+                    DailyPicks earlier = DailyPicks.pick(timer, now.wallMillis, now.zone, random);
+                    if (earlier.day < timer.picks.day) {
+                        timer = timer.withPicks(earlier, now.zone, timer.handledThroughLocal);
+                        end = timer.endMillis;
+                        slot = timer.slotMinutes;
+                    }
+                }
+            } else if (end > now.wallMillis) {
                 // A rollback can make an earlier local date eligible again.
                 ClockSchedule.Next candidate = ClockSchedule.nextSlot(now.wallMillis,
                         now.zone, timer.ranges, timer.days);
@@ -252,18 +271,15 @@ public final class TimerEngine {
             return;
         }
         boolean repeat = timer.kind == Timer.Kind.REPEATING;
-        long end = timer.endMillis;
-        int slot = timer.slotMinutes;
+        Timer next;
         if (repeat) {
-            ClockSchedule.Next next = ClockSchedule.nextSlot(now.wallMillis, now.zone,
-                    timer.ranges, timer.days);
-            end = next.millis;
-            slot = next.minutes;
+            DailyPicks picks = timer.picks == null ? null : timer.picks.advance(now.wallMillis, now.zone);
+            if (picks == null) picks = DailyPicks.pick(timer, now.wallMillis, now.zone, random);
+            next = timer.withPicks(picks, now.zone, now.wallMillis + now.zone.getOffset(now.wallMillis));
+        } else {
+            next = timer.withState(timer.endMillis, timer.endElapsedMillis, timer.boot, false,
+                    timer.offsetMillis);
         }
-        Timer next = timer.withState(end, timer.endElapsedMillis, timer.boot, repeat,
-                repeat ? now.zone.getOffset(end) : timer.offsetMillis,
-                repeat ? now.wallMillis + now.zone.getOffset(now.wallMillis) : Long.MIN_VALUE,
-                slot);
         timers.set(i, next);
         storage.save(timers);
         if (repeat) restoreAlarm(next, now);
@@ -386,10 +402,14 @@ public final class TimerEngine {
         throw new IllegalArgumentException("Unknown timer");
     }
 
-    private static Timer enable(Timer timer, Time now) {
+    private Timer enable(Timer timer, Time now) {
         if (timer.kind == Timer.Kind.COUNTDOWN) {
             return timer.withState(now.wallMillis + timer.durationMillis,
                     now.elapsedMillis + timer.durationMillis, now.boot, true, timer.offsetMillis);
+        }
+        if (timer.kind == Timer.Kind.REPEATING) {
+            return timer.withPicks(DailyPicks.pick(timer, now.wallMillis, now.zone, random),
+                    now.zone, Long.MIN_VALUE);
         }
         ClockSchedule.Next next = ClockSchedule.nextSlot(now.wallMillis, now.zone,
                 timer.ranges, timer.days);

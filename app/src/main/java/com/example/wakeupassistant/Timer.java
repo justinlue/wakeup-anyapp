@@ -17,6 +17,7 @@ public final class Timer {
     public final TimeRange[] ranges;
     /** Intended local minute-of-day of the next Fire, or -1 when unused. */
     public final int slotMinutes;
+    final DailyPicks picks;
     public final String id;
     public final String packageName;
     public final long durationMillis;
@@ -44,6 +45,16 @@ public final class Timer {
                  long endElapsedMillis, int boot, boolean on, Kind kind, int hour, int minute,
                  int days, String label, boolean alert, int offsetMillis, long handledThroughLocal,
                  TimeRange[] ranges, int slotMinutes) {
+        this(id, packageName, durationMillis, endMillis, endElapsedMillis, boot, on, kind,
+                hour, minute, days, label, alert, offsetMillis, handledThroughLocal,
+                ranges, slotMinutes, null);
+    }
+
+    Timer(String id, String packageName, long durationMillis, long endMillis,
+          long endElapsedMillis, int boot, boolean on, Kind kind, int hour, int minute,
+          int days, String label, boolean alert, int offsetMillis, long handledThroughLocal,
+          TimeRange[] ranges, int slotMinutes, DailyPicks picks) {
+        this.picks = picks;
         this.handledThroughLocal = handledThroughLocal;
         this.offsetMillis = offsetMillis;
         this.label = label;
@@ -105,6 +116,13 @@ public final class Timer {
                     long handledThroughLocal, int slotMinutes) {
         return new Timer(id, packageName, durationMillis, end, elapsedEnd, boot, on,
                 kind, hour, minute, days, label, alert, offsetMillis, handledThroughLocal,
-                ranges, slotMinutes);
+                ranges, slotMinutes, picks);
+    }
+
+    Timer withPicks(DailyPicks next, java.util.TimeZone zone, long handled) {
+        long end = next.instant(zone);
+        return new Timer(id, packageName, durationMillis, end, 0, -1, true,
+                kind, hour, minute, days, label, alert, zone.getOffset(end), handled,
+                ranges, next.minutes[next.index], next);
     }
 }

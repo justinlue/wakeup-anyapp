@@ -37,6 +37,16 @@ public final class TimerDraft {
         if (slots == null || slots.length > Timer.SLOT_COUNT) {
             throw new IllegalArgumentException("Use at most six ranges");
         }
+        for (int i = 0; i < slots.length; i++) {
+            TimeRange a = slots[i];
+            if (a == null) continue;
+            for (int j = 0; j < i; j++) {
+                TimeRange b = slots[j];
+                if (b != null && a.start <= b.end && b.start <= a.end) {
+                    throw new IllegalArgumentException("Time ranges cannot share a minute.");
+                }
+            }
+        }
         TimeRange[] ranges = Timer.orderedRanges(slots);
         if (ranges.length == 0) throw new IllegalArgumentException("Choose at least one time");
         return new TimerDraft(target, Timer.Kind.REPEATING, 0, ranges, days);

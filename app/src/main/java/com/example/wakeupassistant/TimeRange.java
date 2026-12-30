@@ -11,14 +11,19 @@ public final class TimeRange {
     }
 
     public TimeRange(int start, int end, int count) {
-        if (start < 0 || end >= 24 * 60 || end < start) {
+        if (start < 0 || end >= 24 * 60) {
             throw new IllegalArgumentException("Invalid clock time");
+        }
+        if (end < start) {
+            throw new IllegalArgumentException("End time cannot be earlier than start time.");
         }
         this.start = start;
         this.end = end;
         this.count = start == end ? 1 : count;
-        if (this.count < 1 || this.count > end - start + 1) {
-            throw new IllegalArgumentException("Invalid Fire count");
+        if (this.count < 1) throw new IllegalArgumentException("Count must be at least 1.");
+        int maximum = end - start + 1;
+        if (this.count > maximum) {
+            throw new IllegalArgumentException("Maximum count for this range is " + maximum + ".");
         }
     }
 }

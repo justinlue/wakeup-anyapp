@@ -74,7 +74,7 @@ final class ClockSchedule {
         return local.getTimeInMillis();
     }
 
-    private static long resolve(long local, TimeZone zone) {
+    static long resolve(long local, TimeZone zone) {
         long estimate = local - zone.getRawOffset();
         int before = zone.getOffset(estimate - 86400000L);
         int after = zone.getOffset(estimate + 86400000L);

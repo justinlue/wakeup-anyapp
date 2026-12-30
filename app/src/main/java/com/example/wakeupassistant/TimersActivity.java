@@ -84,7 +84,9 @@ public final class TimersActivity extends AppCompatActivity {
 
         List<String> times = new ArrayList<>();
         for (TimeRange range : timer.ranges) {
-            times.add(formatTime(range.start));
+            String start = formatTime(range.start);
+            times.add(range.start == range.end ? start
+                    : getString(R.string.range_summary, start, formatTime(range.end), range.count));
         }
         String time = TextUtils.join(getString(R.string.time_separator), times);
         List<String> days = new ArrayList<>();
