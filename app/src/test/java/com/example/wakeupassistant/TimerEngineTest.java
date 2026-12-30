@@ -821,6 +821,50 @@ public class TimerEngineTest {
         assertTrue(scheduled.isEmpty());
     }
 
+    @Test public void sharedEndpointWarnsEvenWhenOnlyOneMinuteIsPickedPerRange() {
+        now = new TimerEngine.Time(0, 0, 1, TimeZone.getTimeZone("UTC")); // Thursday
+        TimerEngine timers = new TimerEngine(clock, storage, alarms, wakes::add, log,
+                (target, reason) -> {}, new java.util.Random(42));
+        timers.addRepeating("notes", new TimeRange[]{new TimeRange(60, 90, 1)}, 16);
+        TimerDraft maps = TimerDraft.repeating("maps",
+                new TimeRange[]{new TimeRange(90, 120, 1)}, 16);
+        assertFalse(timers.save(null, maps, false));
+        assertEquals(1, timers.timers().size());
+        assertEquals(1, scheduled.size());
+        assertEquals(1, timers.events().size());
+        assertTrue(timers.save(null, maps, true));
+        assertEquals(2, timers.timers().size());
+        assertEquals(2, scheduled.size());
+    }
+
+    @Test public void countdownConflictsOnlyInItsClockMinuteEvenWhenSavedBetweenMinutes() {
+        TimerEngine timers = at(30000, "UTC"); // Thursday 00:00:30
+        timers.add("notes", 1, 0, 20); // 01:00:50
+        assertTrue(timers.save(null, TimerDraft.repeating("maps",
+                new TimeRange[]{new TimeRange(61, 70, 1)}, 16), false));
+        assertFalse(timers.save(null, TimerDraft.repeating("mail",
+                new TimeRange[]{new TimeRange(50, 60, 1)}, 16), false));
+    }
+
+    @Test public void oneTimeOnlyWarnsForTheDayItsMinuteFallsInAnActiveRange() {
+        TimerEngine timers = at(0, "UTC"); // Thursday
+        TimeRange[] range = {new TimeRange(60, 90, 1)};
+        timers.addRepeating("notes", range, 32); // Friday
+        assertTrue(timers.save(null, TimerDraft.oneTime("maps", 1, 15), false));
+        assertFalse(timers.save(null, TimerDraft.repeating("mail", range, 16), false));
+        timers.setOn(timers.timers().get(1).id, false);
+        assertTrue(timers.save(null, TimerDraft.repeating("mail", range, 16), false));
+        assertTrue(timers.save(null, TimerDraft.repeating("music",
+                new TimeRange[]{new TimeRange(91, 120, 1)}, 16), false));
+    }
+
+    @Test public void aRangeSkippedTodayCannotConflictWithTodaysOneTime() {
+        TimerEngine timers = at(89 * 60000L, "UTC");
+        timers.addOneTime("maps", 1, 30);
+        assertTrue(timers.save(null, TimerDraft.repeating("mail",
+                new TimeRange[]{new TimeRange(60, 90, 3), TimeRange.fixed(120)}, 127), false));
+    }
+
     @Test public void conflictWarningChecksEveryRepeatingTimeSlot() {
         TimerEngine start = at(0, "UTC"); // Thursday
         start.addRepeating("notes", 11, 0, 127);

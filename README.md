@@ -129,6 +129,11 @@ the Target App. Choose the Timer type, enter the time and tap **Save timer**.
   Check the Event Log and the foreground app, both unlocked and after
   unlocking. The older Timer should Wake first and the newer app stay in
   front, even after editing the older Timer.
+- Set a Repeating timer for one app and choose a future range such as
+  18:31–18:40 with a count of 1. For a different app, choose 18:40–18:50
+  on the same day. Check that **Save timer** warns they may fire in the
+  same minute. Cancel and check only the first Timer is listed. Retry,
+  choose **Save anyway** and check both are on.
 
 ### Clock times and weekdays
 
