@@ -258,6 +258,17 @@ the row again after restoring the switch. Record any unavailable settings.
 
 ### Restarts, clock changes and Missed Timers
 
+- Set a daily Time Range with three Fires spread over an hour. After the
+  first Fire, note **Next fire** and restart the phone before that minute.
+  Unlock and check the same minute is still shown. Switch to a time zone
+  one hour west, staying on the same date. Check **Next fire** keeps its
+  local clock time and only the two remaining Fires occur. Restore the
+  automatic time zone.
+- Set a daily range of five consecutive minutes with a count of five.
+  Leave the phone off through the first three minutes and unlock halfway
+  through the fourth. Check for one Missed Timer notification, a Wake for
+  the fourth minute and another at the fifth. Check the Event Log for
+  extra Wakes.
 - Allow autostart on vivo and enable notifications and Keep Alive. Set a
   10-minute Countdown, restart the phone, then unlock without reopening
   Wakeup Assistant. Check the ongoing notification returns and the Countdown

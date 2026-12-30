@@ -54,11 +54,28 @@ final class TimerStorage implements TimerEngine.Storage {
     }
 
     private static DailyPicks readPicks(JSONObject row) throws JSONException {
+        JSONArray future = row.optJSONArray("laterPicks");
+        DailyPicks later = null;
+        if (future != null) {
+            for (int i = future.length() - 1; i >= 0; i--) {
+                later = readDay(future.getJSONObject(i), later);
+            }
+        }
+        return readDay(row, later);
+    }
+
+    private static DailyPicks readDay(JSONObject row, DailyPicks later) throws JSONException {
         JSONArray saved = row.optJSONArray("picks");
         if (saved == null) return null;
         int[] minutes = new int[saved.length()];
         for (int i = 0; i < minutes.length; i++) minutes[i] = saved.getInt(i);
-        return new DailyPicks(row.getLong("pickedDay"), minutes, row.getInt("pickIndex"));
+        return new DailyPicks(row.getLong("pickedDay"), minutes, row.getInt("pickIndex"), later);
+    }
+
+    private static JSONObject writeDay(JSONObject row, DailyPicks picks) throws JSONException {
+        JSONArray minutes = new JSONArray();
+        for (int minute : picks.minutes) minutes.put(minute);
+        return row.put("pickedDay", picks.day).put("picks", minutes).put("pickIndex", picks.index);
     }
 
     private static TimeRange[] readRanges(JSONObject row, Timer.Kind kind, int hour, int minute)
@@ -104,10 +121,12 @@ final class TimerStorage implements TimerEngine.Storage {
                         .put("hour", timer.hour).put("minute", timer.minute).put("days", timer.days)
                         .put("slot", timer.slotMinutes).put("ranges", ranges);
                 if (timer.picks != null) {
-                    JSONArray minutes = new JSONArray();
-                    for (int minute : timer.picks.minutes) minutes.put(minute);
-                    row.put("pickedDay", timer.picks.day).put("picks", minutes)
-                            .put("pickIndex", timer.picks.index);
+                    writeDay(row, timer.picks);
+                    JSONArray future = new JSONArray();
+                    for (DailyPicks p = timer.picks.later; p != null; p = p.later) {
+                        future.put(writeDay(new JSONObject(), p));
+                    }
+                    if (future.length() > 0) row.put("laterPicks", future);
                 }
                 rows.put(row);
             }

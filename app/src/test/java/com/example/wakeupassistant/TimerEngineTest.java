@@ -522,6 +522,123 @@ public class TimerEngineTest {
         assertEquals(before + 3, wakes.size());
     }
 
+    @Test public void restartReportsSeveralMissesOnceAndStillFiresTheDuePick() {
+        now = new TimerEngine.Time(0, 0, 1, utcZone);
+        async.addRepeating("maps", new TimeRange[]{new TimeRange(60, 64, 5)}, 127);
+        String id = async.timers().get(0).id;
+        now = new TimerEngine.Time(63 * 60000L + 1, 0, 2, utcZone);
+        async.restart();
+        async.restore();
+        assertEquals(java.util.Collections.singletonList("maps/MISSED"), notices);
+        assertEquals(java.util.Collections.singletonList("maps"), wakes);
+        assertEquals(1, async.events().get(0).lateMillis);
+        assertEquals(Long.valueOf(64 * 60000L), scheduled.get(id));
+        now = new TimerEngine.Time(64 * 60000L, 0, 2, utcZone);
+        async.restore();
+        assertEquals(2, wakes.size());
+    }
+
+    @Test public void powerOffOvernightPicksTheWholeRangeAndSkipsOnlyExpiredMinutes() {
+        now = new TimerEngine.Time(0, 0, 1, utcZone);
+        async.addRepeating("maps", new TimeRange[]{new TimeRange(60, 64, 5)}, 127);
+        String id = async.timers().get(0).id;
+        now = new TimerEngine.Time(86400000L + 62 * 60000L + 1, 0, 2, utcZone);
+        async.restart();
+        assertEquals(java.util.Collections.singletonList("maps/MISSED"), notices);
+        assertEquals(java.util.Collections.singletonList("maps"), wakes);
+        assertEquals(Long.valueOf(86400000L + 63 * 60000L), scheduled.get(id));
+    }
+
+    @Test public void rollingBackBeforeSavingRestoresTheSkippedRangeAndKeepsLaterPicks() {
+        now = new TimerEngine.Time(1119 * 60000L, 0, 1, utcZone);
+        TimerEngine timers = reopen(7);
+        timers.addRepeating("maps", new TimeRange[]{evening, new TimeRange(1200, 1259, 1)}, 127);
+        String id = timers.timers().get(0).id;
+        long later = scheduled.get(id);
+        now = new TimerEngine.Time(1117 * 60000L, 0, 1, utcZone);
+        reopen(42).restore();
+        assertEquals(Long.valueOf(1118 * 60000L), scheduled.get(id));
+        fireThree(timers, id, 1120);
+        assertEquals(later, scheduled.get(id).longValue());
+        now = new TimerEngine.Time(0, 0, 1, utcZone);
+        reopen(3).restore();
+        assertEquals(later, scheduled.get(id).longValue());
+    }
+
+    @Test public void rollingBackToAnEarlierDatePreservesTheNextDaysSavedMinutes() {
+        now = new TimerEngine.Time(1119 * 60000L, 0, 1, utcZone);
+        TimerEngine timers = reopen(17);
+        timers.addRepeating("maps", new TimeRange[]{evening}, 127);
+        String id = timers.timers().get(0).id;
+        long tomorrow = scheduled.get(id);
+        now = new TimerEngine.Time(1117 * 60000L, 0, 1, utcZone);
+        timers = reopen(99);
+        timers.restart();
+        fireThree(timers, id, 1120);
+        assertEquals(tomorrow, scheduled.get(id).longValue());
+    }
+
+    @Test public void restartAndWestwardTravelKeepBothRemainingRandomMinutes() {
+        now = new TimerEngine.Time(0, 0, 1, utcZone);
+        TimerEngine timers = reopen(42);
+        timers.addRepeating("maps", new TimeRange[]{evening}, 127);
+        String id = timers.timers().get(0).id;
+        long first = scheduled.get(id);
+        now = new TimerEngine.Time(first, 0, 1, utcZone);
+        timers.fire(id, first);
+        long second = scheduled.get(id);
+        scheduled.clear();
+        now = new TimerEngine.Time(first, 0, 2, utcZone);
+        timers = reopen(11);
+        timers.restart();
+        assertEquals(second, scheduled.get(id).longValue());
+
+        // Compare the remaining alarms with an uninterrupted run of the same seed.
+        TimerEngineTest baseline = new TimerEngineTest();
+        baseline.now = new TimerEngine.Time(0, 0, 1, utcZone);
+        TimerEngine uninterrupted = baseline.reopen(42);
+        uninterrupted.addRepeating("maps", new TimeRange[]{evening}, 127);
+        String other = uninterrupted.timers().get(0).id;
+        baseline.now = new TimerEngine.Time(first, 0, 1, utcZone);
+        uninterrupted.restore();
+        TimeZone west = TimeZone.getTimeZone("GMT-02:00");
+        now = new TimerEngine.Time(first, 0, 2, west);
+        timers.restore();
+        for (int i = 0; i < 2; i++) {
+            long expected = baseline.scheduled.get(other);
+            assertEquals(expected + 7200000L, scheduled.get(id).longValue());
+            baseline.now = new TimerEngine.Time(expected, 0, 1, utcZone);
+            uninterrupted.restore();
+            now = new TimerEngine.Time(expected + 7200000L, 0, 2, west);
+            timers.restore();
+        }
+        assertEquals(3, wakes.size());
+    }
+
+    @Test public void rangeAcrossSpringGapResumesAtTheFirstValidMinute() {
+        String zone = "America/New_York";
+        TimerEngine timers = at(1710046800000L, zone);
+        timers.addRepeating("maps", new TimeRange[]{new TimeRange(119, 120, 2)}, 127);
+        String id = timers.timers().get(0).id;
+        assertEquals(Long.valueOf(1710053940000L), scheduled.get(id)); // 01:59 EST
+        at(1710053940000L, zone).restore();
+        assertEquals(Long.valueOf(1710054000000L), scheduled.get(id)); // 03:00 EDT
+        at(1710054000000L, zone).restart();
+        assertEquals(2, wakes.size());
+        assertEquals(Long.valueOf(1710136740000L), scheduled.get(id)); // Monday 01:59 EDT
+    }
+
+    @Test public void repeatedHourCannotReplayARangeAfterItsLastPick() {
+        String zone = "America/New_York";
+        TimerEngine timers = at(1730606400000L, zone);
+        timers.addRepeating("maps", new TimeRange[]{new TimeRange(90, 91, 2)}, 127);
+        at(1730611800000L, zone).restore(); // 01:30 EDT
+        at(1730611860000L, zone).restore();
+        at(1730615400000L, zone).restart(); // 01:30 EST
+        assertEquals(2, wakes.size());
+        assertEquals(1730701800000L, timers.timers().get(0).endMillis);
+    }
+
     @Test public void savingAt1835FitsThreeFiresIntoTheFiveRemainingMinutes() {
         now = new TimerEngine.Time(1115 * 60000L, 0, 1, utcZone);
         TimerEngine timers = reopen(42);

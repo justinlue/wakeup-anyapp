@@ -229,21 +229,13 @@ public final class TimerEngine {
                     : timer.endMillis - now.wallMillis;
             timer = timer.withState(
                     now.wallMillis + remaining, now.elapsedMillis + remaining, now.boot, true, timer.offsetMillis);
+        } else if (timer.kind == Timer.Kind.REPEATING) {
+            restoreRepeating(timers, i, now);
+            return;
         } else {
             long end = ClockSchedule.localOccurrence(timer, now.zone);
             int slot = timer.slotMinutes;
-            if (end > now.wallMillis && timer.picks != null) {
-                long today = ClockSchedule.chosenLocalTime(0,
-                        now.wallMillis + now.zone.getOffset(now.wallMillis));
-                if (today < timer.picks.day && today > timer.handledThroughLocal) {
-                    DailyPicks earlier = DailyPicks.pick(timer, now.wallMillis, now.zone, random);
-                    if (earlier.day < timer.picks.day) {
-                        timer = timer.withPicks(earlier, now.zone, timer.handledThroughLocal);
-                        end = timer.endMillis;
-                        slot = timer.slotMinutes;
-                    }
-                }
-            } else if (end > now.wallMillis) {
+            if (end > now.wallMillis) {
                 // A rollback can make an earlier local date eligible again.
                 ClockSchedule.Next candidate = ClockSchedule.nextSlot(now.wallMillis,
                         now.zone, timer.ranges, timer.days);
@@ -270,28 +262,43 @@ public final class TimerEngine {
             restoreAlarm(timer, now);
             return;
         }
-        boolean repeat = timer.kind == Timer.Kind.REPEATING;
-        Timer next;
-        if (repeat) {
-            DailyPicks picks = timer.picks == null ? null : timer.picks.advance(now.wallMillis, now.zone);
-            if (picks == null) picks = DailyPicks.pick(timer, now.wallMillis, now.zone, random);
-            next = timer.withPicks(picks, now.zone, now.wallMillis + now.zone.getOffset(now.wallMillis));
-        } else {
-            next = timer.withState(timer.endMillis, timer.endElapsedMillis, timer.boot, false,
-                    timer.offsetMillis);
-        }
-        timers.set(i, next);
+        timers.set(i, timer.withState(timer.endMillis, timer.endElapsedMillis, timer.boot, false,
+                timer.offsetMillis));
         storage.save(timers);
-        if (repeat) restoreAlarm(next, now);
-        else alarms.cancel(timer.id);
-        if (missed(timer.packageName, now, late)) {
-            if (!repeat) return;
-            // The oldest occurrence was missed, but a later one may still be due.
-            long recent = ClockSchedule.nextSlot(now.wallMillis - GRACE_MILLIS - 1, now.zone,
-                    timer.ranges, timer.days).millis;
-            if (recent > now.wallMillis) return;
-            late = now.wallMillis - recent;
+        alarms.cancel(timer.id);
+        if (!missed(timer.packageName, now, late)) fireTimer(timer, now, late);
+    }
+
+    private void restoreRepeating(List<Timer> timers, int i, Time now) {
+        Timer timer = timers.get(i);
+        DailyPicks picks = timer.picks == null ? DailyPicks.legacy(timer, now.zone) : timer.picks;
+        long today = ClockSchedule.chosenLocalTime(0, now.wallMillis + now.zone.getOffset(now.wallMillis));
+        long handled = timer.handledThroughLocal;
+        if (today <= picks.day && today > handled && picks.instant(now.zone) > now.wallMillis) {
+            picks = picks.reconsider(timer, now.wallMillis, now.zone, random);
         }
+        long oldest = now.wallMillis - picks.instant(now.zone);
+        List<Long> due = new java.util.ArrayList<>();
+        while (true) {
+            long late = now.wallMillis - picks.instant(now.zone);
+            if (late < 0) break;
+            if (late <= GRACE_MILLIS) due.add(late);
+            handled = picks.day + picks.minutes[picks.index] * 60000L;
+            DailyPicks remaining = picks.advance();
+            picks = remaining != null ? remaining : picks.following(timer, today, random);
+        }
+        Timer next = timer.withPicks(picks, now.zone, handled);
+        if (timer.picks != picks || timer.endMillis != next.endMillis
+                || timer.offsetMillis != next.offsetMillis) {
+            timers.set(i, next);
+            storage.save(timers);
+        }
+        restoreAlarm(next, now);
+        missed(timer.packageName, now, oldest);
+        for (long late : due) fireTimer(timer, now, late);
+    }
+
+    private void fireTimer(Timer timer, Time now, long late) {
         record(new Event(Event.Kind.FIRED, timer.packageName, now.wallMillis, late));
         if (timer.alert) notifications.alert();
         scheduledWake(timer.packageName);
